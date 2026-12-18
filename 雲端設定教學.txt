@@ -1,0 +1,77 @@
+花蓮業務中心 營運管理平台 v2.0　雲端設定教學
+（只要做一次，大約 20 分鐘。過程中任何畫面看不懂，截圖回來問即可。）
+
+────────────────────────
+A. 建立資料庫（Supabase）
+────────────────────────
+1. 到 supabase.com 註冊並登入 → New project
+   ・名稱：hualien-mgmt
+   ・資料庫密碼：自己設一組並記好（不要傳給任何人，也不要貼進對話）
+   ・地區：選離台灣近的（例如 Tokyo 或 Singapore）
+2. 等專案建立完成後，左側選單 → SQL Editor → New query
+   打開壓縮檔裡的 supabase/schema.sql，全部複製貼上 → 按 Run
+   看到 Success 就完成（這一步建立所有資料表與權限規則，可以重複執行）。
+3. 關閉公開註冊（只有你邀請的人能進來）：
+   Authentication → Sign In / Providers → Email → 關掉「Allow new users to sign up」→ Save
+   （不同版本名稱可能是「Enable sign ups」）
+4. 設定網址（等 B 步驟有網址後再回來填）：
+   Authentication → URL Configuration
+   ・Site URL：https://你的帳號.github.io/hualien-mgmt/
+   ・Redirect URLs：同上網址再加一筆
+5. 取得連線資料：
+   Settings → API Keys → 複製「Publishable key」（sb_publishable_ 開頭）
+   專案網址：Settings → API（或專案首頁 Connect）裡的 Project URL（https://xxxx.supabase.co）
+   ※ 頁面上的 Secret key 絕對不要複製到任何地方。
+
+────────────────────────
+B. 上傳網站（GitHub Pages）
+────────────────────────
+1. 用記事本打開 config.js，把兩個值填進單引號裡：
+     supabaseUrl: 'https://xxxx.supabase.co',
+     supabaseKey: 'sb_publishable_xxxx'
+   存檔。
+2. GitHub → 右上「＋」→ New repository → 名稱 hualien-mgmt → Public → Create
+3. 點「uploading an existing file」→ 把資料夾「裡面」的所有東西拖進去 → Commit changes
+4. Settings → Pages → Branch 選 main、/ (root) → Save
+5. 等 1～3 分鐘，網址是 https://你的帳號.github.io/hualien-mgmt/
+   回到 A-4 把網址填好。
+
+────────────────────────
+C. 建立你的管理員帳號
+────────────────────────
+1. Supabase → Authentication → Users → Add user → Send invitation → 填你自己的 Email
+2. 收信 → 點邀請連結 → 進到網站設定密碼
+3. 第一次登入會看到「系統初始化」→ 按「我是單位主管，設為最高管理員」
+4. 設定 → 「匯入舊版／備份資料」→ 選你手機 v1.0 匯出的「完整備份」JSON
+   （先在舊版 App 的「設定與備份 → 匯出完整備份」產生）
+5. 我的幕僚 → 匯入人物包 → 選「我的六位幕僚_人物包.json」
+   （這個檔案不要上傳到 GitHub；肖像會存在只有你能讀的雲端資料夾）
+
+────────────────────────
+D. 邀請團隊
+────────────────────────
+1. Supabase → Authentication → Users → Add user → Send invitation（每人一次）
+2. 對方收信設定密碼登入後，你到「任務與管理 → 帳號與權限」：
+   ・組負責人：角色選「組負責人」→ 指定組別（可填職稱：主委／副主委）
+   ・其他人維持「一般成員」
+   ・離職或暫停：按「停用」
+3. 需要暫時凍結某組修改：同一頁「組別編輯鎖定」
+
+────────────────────────
+權限一覽（由資料庫強制執行，前端改不了）
+────────────────────────
+・最高管理員：全部資料、帳號、修改紀錄、匯出
+・組負責人：本組資料可新增／修改／刪除；共用資料（名冊基本、課程、活動）可看
+　　財務收支：只有總務財務組
+　　增員名單：只有組織發展組
+　　名冊電話與備註：只有教育訓練組、組織發展組
+　　報名名單：教育、組發、業推、財務（對帳）
+・一般成員：公告、課表、主持／記錄、已公布的榮耀榜、活動；只能報名自己、看自己的報名
+・幕僚名字、肖像、主題：每個人各自獨立，互不影響
+
+────────────────────────
+備份
+────────────────────────
+・設定 → 匯出完整備份（管理員），建議每月一次存到安全的地方
+・所有新增／修改／刪除都會自動記在「修改紀錄」，連舊內容一起保存
+・Supabase 免費方案的自動備份與保存天數有限制，需要更完整的每日備份請參考 Supabase 付費方案說明

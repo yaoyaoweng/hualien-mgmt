@@ -1,0 +1,137 @@
+/* 後端連線層：雲端（Supabase，多使用者）／本機（單機試用，v1 相容）
+   畫面程式只操作 S 物件並呼叫 save()；這一層負責把 S 拆成資料紀錄、比對差異、上傳雲端。 */
+"use strict";
+const CFG=window.HL_CONFIG||{};
+const SB_KEY=CFG.supabaseKey||CFG.supabaseAnonKey||'';
+const KEY_ERR=/^sb_secret_|service_role/.test(SB_KEY+(()=>{try{return atob((SB_KEY.split('.')[1]||'').replace(/-/g,'+').replace(/_/g,'/'))}catch(e){return''}})());
+const CLOUD=!!(CFG.supabaseUrl&&SB_KEY)&&!KEY_ERR;
+let SB=null, ME=null;          // supabase client、目前使用者 profile
+let LOCKS={};                  // 雲端模式的組別鎖定
+
+/* ---------- S ⇄ 資料紀錄 對應表 ---------- */
+const get=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
+const setp=(o,p,v)=>{const ks=p.split('.');let a=o;ks.slice(0,-1).forEach(k=>{a[k]=a[k]||{};a=a[k]});a[ks[ks.length-1]]=v};
+const omit=(o,ks)=>{const r={...o};ks.forEach(k=>delete r[k]);return r};
+const MAP=[
+  {kind:'ann',path:'announcements'},
+  {kind:'task',path:'tasks',grp:x=>x.group||null},
+  {kind:'cal',path:'calendar',grp:x=>x.g||null},
+  {kind:'edu.course',path:'edu.courses',grp:()=>'edu'},
+  {kind:'edu.drawrow',path:'edu.draw.rows',grp:()=>'edu'},
+  {kind:'edu.duty',path:'edu.duty.rows',grp:()=>'edu'},
+  {kind:'edu.minutes',path:'edu.minutes',grp:()=>'edu'},
+  {kind:'biz.lottery',path:'biz.lottery',grp:()=>'biz'},
+  {kind:'biz.eip',path:'biz.eipLog',grp:()=>'biz'},
+  {kind:'org.recruit',path:'org.recruits',grp:()=>'org'},
+  {kind:'fin.entry',path:'fin.entries',grp:()=>'fin'},
+  {kind:'info.post',path:'info.posts',grp:()=>'info'},
+];
+const SINGLE=[
+  {kind:'edu.cfg',id:'draw',pick:S=>omit(S.edu.draw,['rows']),put:(S,d)=>Object.assign(S.edu.draw,d),grp:'edu'},
+  {kind:'edu.cfg',id:'duty',pick:S=>omit(S.edu.duty,['rows']),put:(S,d)=>Object.assign(S.edu.duty,d),grp:'edu'},
+  {kind:'edu.cfg',id:'plan',pick:S=>S.edu.plan,put:(S,d)=>Object.assign(S.edu.plan,d),grp:'edu'},
+  {kind:'fin.cfg',id:'main',pick:S=>({opening:S.fin.opening,cats:S.fin.cats}),put:(S,d)=>Object.assign(S.fin,d),grp:'fin'},
+  {kind:'info.cfg',id:'main',pick:S=>({banned:S.info.banned,alts:S.info.alts,cats:S.info.cats}),put:(S,d)=>Object.assign(S.info,d),grp:'info'},
+  {kind:'center.cfg',id:'main',pick:S=>({gsheet:S.settings.gsheet}),put:(S,d)=>{if(d.gsheet)S.settings.gsheet=d.gsheet},grp:null},
+];
+const PII=['phone','note'];
+function toRecords(S){
+  const m=new Map();const add=(kind,id,g,data)=>m.set(kind+'|'+id,{kind,id:String(id),owner_group:g??null,data});
+  for(const d of MAP){const arr=get(S,d.path)||[];for(const x of arr){if(!x.id)x.id=uid();add(d.kind,x.id,d.grp?d.grp(x):null,x)}}
+  for(const d of SINGLE)add(d.kind,d.id,d.grp,d.pick(S));
+  for(const [mo,v] of Object.entries(S.biz.months||{}))add('biz.honor',mo,'biz',v);
+  for(const p of S.roster||[]){if(!p.id)p.id=uid();add('person',p.id,null,omit(p,PII));if(PII.some(k=>p[k])||p._pii)add('person_pii',p.id,null,{phone:p.phone||'',note:p.note||''})}
+  for(const e of S.event.events||[]){if(!e.id)e.id=uid();add('event',e.id,e.g||null,omit(e,['regs','claims']));
+    for(const r of e.regs||[]){if(!r.id)r.id=uid();add('reg',r.id,e.g||null,{...r,event_id:e.id})}
+    for(const c of e.claims||[]){if(!c.id)c.id=uid();add('claim',c.id,e.g||null,{...c,event_id:e.id})}}
+  return m}
+function fromRecords(rows){
+  const S=blank();S.ver=2;const by={};for(const r of rows)(by[r.kind]=by[r.kind]||[]).push(r);
+  const sortT=a=>a.sort((x,y)=>(x.created_at||'').localeCompare(y.created_at||''));
+  for(const d of MAP)setp(S,d.path,sortT(by[d.kind]||[]).map(r=>({...r.data,id:r.id})));
+  for(const d of SINGLE){const r=(by[d.kind]||[]).find(r=>r.id===d.id);if(r)d.put(S,r.data)}
+  for(const r of by['biz.honor']||[])S.biz.months[r.id]=r.data;
+  const pii=Object.fromEntries((by['person_pii']||[]).map(r=>[r.id,r.data]));
+  S.roster=sortT(by['person']||[]).map(r=>({...r.data,id:r.id,...(pii[r.id]?{...pii[r.id],_pii:1}:{})}));
+  const regs={},claims={};
+  for(const r of sortT(by['reg']||[])){const x={...r.data,id:r.id,_by:r.created_by};(regs[x.event_id]=regs[x.event_id]||[]).push(x);delete x.event_id}
+  for(const r of sortT(by['claim']||[])){const x={...r.data,id:r.id};(claims[x.event_id]=claims[x.event_id]||[]).push(x);delete x.event_id}
+  S.event.events=sortT(by['event']||[]).map(r=>({...r.data,id:r.id,regs:regs[r.id]||[],claims:claims[r.id]||[]}));
+  return migrate(S)}
+
+/* ---------- 雲端同步 ---------- */
+const Sync={snap:new Map(),timer:null,busy:false,dirty:false,
+  sig:r=>{const d={...r.data};delete d._by;delete d._pii;return JSON.stringify([r.owner_group,d])},
+  reset(S){this.snap=new Map([...toRecords(S)].map(([k,r])=>[k,this.sig(r)]))},
+  schedule(){this.dirty=true;clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),500);setSyncBadge('pending')},
+  async flush(){
+    if(!CLOUD||!SB||this.busy)return;if(!navigator.onLine){setSyncBadge('offline');return}
+    this.busy=true;this.dirty=false;
+    const cur=toRecords(S);const ups=[],dels={};
+    for(const[k,r]of cur){const sg=this.sig(r);if(this.snap.get(k)!==sg){const d={...r.data};delete d._by;delete d._pii;ups.push({kind:r.kind,id:r.id,owner_group:r.owner_group,data:d})}}
+    for(const k of this.snap.keys()){if(!cur.has(k)){const[kind,id]=[k.slice(0,k.indexOf('|')),k.slice(k.indexOf('|')+1)];(dels[kind]=dels[kind]||[]).push(id)}}
+    try{
+      for(let i=0;i<ups.length;i+=200){const{error}=await SB.from('records').upsert(ups.slice(i,i+200),{onConflict:'kind,id'});if(error)throw error}
+      for(const[kind,ids]of Object.entries(dels)){for(let i=0;i<ids.length;i+=200){const{error}=await SB.from('records').delete().eq('kind',kind).in('id',ids.slice(i,i+200));if(error)throw error}}
+      this.reset(S);cacheLocal();setSyncBadge('ok');
+    }catch(e){
+      console.error(e);toast(/row-level security|permission/i.test(e.message||'')?'沒有權限修改這筆資料，已還原為雲端資料':'同步失敗：'+(e.message||'連線問題')+'，已還原為雲端資料',3800);
+      await Cloud.pull();render();
+    }finally{this.busy=false;if(this.dirty)this.schedule()}
+  }};
+function cacheLocal(){if(!ME)return;try{localStorage.setItem('hl_cloud_cache_'+ME.id,JSON.stringify(S))}catch(e){}}
+function setSyncBadge(st){const b=document.getElementById('syncBadge');if(!b)return;b.dataset.st=st;b.textContent={ok:'已同步',pending:'同步中…',offline:'離線・稍後同步',err:'同步失敗'}[st]||''}
+
+/* ---------- 雲端 API ---------- */
+const Cloud={
+  init(){SB=supabase.createClient(CFG.supabaseUrl,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    window.addEventListener('online',()=>Sync.flush());
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ME&&!Sync.dirty)Cloud.pull().then(render)});},
+  async session(){const{data}=await SB.auth.getSession();return data.session},
+  async signIn(email,pw){const{error}=await SB.auth.signInWithPassword({email,password:pw});if(error)throw error},
+  async signOut(){try{await Sync.flush()}catch(e){}await SB.auth.signOut();ME=null;sessionStorage.clear();location.hash='';location.reload()},
+  async resetPw(email){const{error}=await SB.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error},
+  async setPw(pw){const{error}=await SB.auth.updateUser({password:pw});if(error)throw error},
+  async loadMe(){const s=await this.session();if(!s)return null;const{data,error}=await SB.from('profiles').select('*').eq('id',s.user.id).maybeSingle();if(error)throw error;ME=data;return data},
+  async hasAdmin(){const{data,error}=await SB.rpc('has_admin');if(error)throw error;return data},
+  async claimAdmin(){const{data,error}=await SB.rpc('claim_first_admin');if(error)throw error;return data},
+  async pull(){
+    const rows=[];for(let from=0;;from+=1000){const{data,error}=await SB.from('records').select('kind,id,owner_group,data,created_by,created_at').order('kind').order('id').range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
+    S=fromRecords(rows);Sync.reset(S);
+    const{data:gs}=await SB.from('group_state').select('*');LOCKS=Object.fromEntries((gs||[]).map(g=>[g.group_key,g.locked]));S.team.locked=LOCKS;
+    cacheLocal();setSyncBadge('ok');return S},
+  async profiles(){const{data,error}=await SB.from('profiles').select('*').order('created_at');if(error)throw error;return data},
+  async updateProfile(id,patch){const{error}=await SB.from('profiles').update(patch).eq('id',id);if(error)throw error},
+  async setLock(g,v){const{error}=await SB.from('group_state').update({locked:v}).eq('group_key',g);if(error)throw error;LOCKS[g]=v;S.team.locked=LOCKS},
+  async audit(limit=300){const{data,error}=await SB.from('audit_log').select('*').order('at',{ascending:false}).limit(limit);if(error)throw error;return data},
+  async getSettings(){const{data,error}=await SB.from('user_settings').select('slot,data');if(error)throw error;return Object.fromEntries((data||[]).map(r=>[r.slot,r.data]))},
+  async putSetting(slot,data){const{error}=await SB.from('user_settings').upsert({user_id:ME.id,slot,data},{onConflict:'user_id,slot'});if(error)throw error},
+  async upload(bucket,path,blob){const{error}=await SB.storage.from(bucket).upload(path,blob,{upsert:true,contentType:blob.type||'application/octet-stream'});if(error)throw error;return path},
+  async download(bucket,path){const{data,error}=await SB.storage.from(bucket).download(path);if(error)throw error;return data},
+  async list(bucket,prefix=''){const{data,error}=await SB.storage.from(bucket).list(prefix,{limit:500,sortBy:{column:'name',order:'asc'}});if(error)throw error;return(data||[]).filter(f=>f.id)},
+  async remove(bucket,paths){const{error}=await SB.storage.from(bucket).remove(paths);if(error)throw error},
+};
+
+/* ---------- 對外：save() 與身分 ---------- */
+function save(){
+  if(CLOUD){Sync.schedule();cacheLocal();return}
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('儲存失敗：裝置空間不足，請匯出備份')}
+}
+function roleFromProfile(p){if(!p||!p.active)return'none';if(p.role==='admin')return'boss';if(p.role==='leader'&&p.group_key)return p.group_key;return'member'}
+
+/* ---------- 個人設定（AI 助理、主題）：雲端存 user_settings；本機存 localStorage／IndexedDB ---------- */
+const Prefs={data:{},
+  async load(){if(CLOUD&&ME){try{this.data=await Cloud.getSettings()}catch(e){this.data={}}}else{try{this.data=JSON.parse(localStorage.getItem('hl_user_settings')||'{}')}catch(e){this.data={}}}return this.data},
+  get(slot){return this.data[slot]||null},
+  async put(slot,val){this.data[slot]=val;if(CLOUD&&ME)await Cloud.putSetting(slot,val);else localStorage.setItem('hl_user_settings',JSON.stringify(this.data))}};
+/* 肖像檔：雲端存 portraits/使用者ID/槽位.jpg（只有本人能讀），本機存 IndexedDB；畫面用 objectURL 快取 */
+const Portraits={urls:{},
+  key:slot=>'portrait_'+(ME?ME.id:'local')+'_'+slot,
+  async put(slot,blob){await IDB.set(this.key(slot),blob);if(CLOUD&&ME)await Cloud.upload('portraits',`${ME.id}/${slot}.jpg`,blob);this.setUrl(slot,blob)},
+  async clear(slot){await IDB.del(this.key(slot));if(CLOUD&&ME){try{await Cloud.remove('portraits',[`${ME.id}/${slot}.jpg`])}catch(e){}}if(this.urls[slot])URL.revokeObjectURL(this.urls[slot]);delete this.urls[slot]},
+  setUrl(slot,blob){if(this.urls[slot])URL.revokeObjectURL(this.urls[slot]);this.urls[slot]=URL.createObjectURL(blob)},
+  async loadAll(slots){for(const s of slots){const p=Prefs.get(s);if(!p||!p.portrait){continue}
+    let b=null;try{b=await IDB.get(this.key(s))}catch(e){}
+    if(!b&&CLOUD&&ME&&p.portrait==='own'){try{b=await Cloud.download('portraits',`${ME.id}/${s}.jpg`);await IDB.set(this.key(s),b)}catch(e){}}
+    if(!b&&CLOUD&&ME&&p.portrait&&p.portrait.startsWith('library:')){try{b=await Cloud.download('library',p.portrait.slice(8));await IDB.set(this.key(s),b)}catch(e){}}
+    if(b)this.setUrl(s,b)}}};
