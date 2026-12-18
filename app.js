@@ -330,7 +330,7 @@ function batchRoster(){modal(`<h2>批次貼上名冊</h2><p class="mute">一行�
 /* ========== 教育訓練組 ========== */
 function vEdu(){
   const ed=can('edu');const lead=ROLE==='boss'||!!GROUPS[ROLE];
-  const list0=[['courses','月課表'],['line','LINE 通知'],['plan','年度預排'],['draw','主持／記錄'],['duty','值星表'],...(lead?[['hours','講師時數'],['minutes','會議記錄']]:[]),['reg','課程報名'],['calset','課表設定']];
+  const list0=[['courses','月課表'],['line','LINE 通知'],['plan','年度預排'],['draw','主持／記錄'],['duty','值星表'],...(lead?[['hours','講師時數']]:[]),['reg','課程報名'],['calset','課表設定']];
   const tab=list0.some(x=>x[0]===TAB.edu)?TAB.edu:'courses';TAB.edu=tab;
   let h=personaHead('edu')+lockNote('edu')+tabs('edu',list0,'courses');
   if(tab==='courses'||tab==='line'){
@@ -353,7 +353,6 @@ function vEdu(){
     h+=`<div class="bar">年度 <input type="number" style="width:90px" value="${y}" onchange="TAB.eduY=this.value;render()"><span class="sp"></span><span class="mute">已取消的課程不列入</span><button class="btn" onclick="csv('講師時數_${y}.csv',['講師','堂數','時數'],window._hrs.map(([k,v])=>[k,v.n,v.h]))">匯出 Excel</button></div>`;
     h+=table(['講師','#堂數','#時數','證明'],rows.map(([k,v],i)=>[`<b>${esc(k)}</b>`,v.n,v.h,`<button class="btn sm" onclick="printCert(window._hrs[${i}][0],'${y}')">列印時數證明</button>`]),'這一年還沒有課程紀錄');
   }
-  if(tab==='minutes')h+=minutesView(ed);
   if(tab==='calset')h+=calSettings(ed);
   if(tab==='reg'){h+=`<div class="note">課程報名和活動共用同一套報名系統。在這裡開的課，主辦組別會是教育訓練組。Google 試算表同步：<b>尚未串接</b>。</div>`+eventList('edu')}
   return h}
@@ -494,7 +493,11 @@ function nextStage(id){const r=S.org.recruits.find(x=>x.id===id);r.stage=STAGES[
 /* ========== 總務財務組 ========== */
 const FUNDS=['公積金','營運基金'];
 function vFin(){
-  if(!seeFin())return personaHead('fin')+`<div class="note">財務資料僅限總務財務組負責人與最高管理員查看。</div>`;
+  if(!seeFin())TAB.finSec='minutes';const secTabs=tabs('finSec',[...(seeFin()?[['ledger','收支帳']]:[]),['minutes','會議記錄']],'ledger');
+  if((TAB.finSec||'ledger')==='minutes'){
+    if(!(ROLE==='boss'||GROUPS[ROLE]))return personaHead('fin')+`<div class="note">會議記錄僅限各組負責人與最高管理員查看。</div>`;
+    return personaHead('fin')+lockNote('fin')+secTabs+minutesView(can('fin'));
+  }
   const ed=can('fin');const fund=TAB.fund||'公積金';const m=TAB.finM||ym();
   const open=+S.fin.opening[fund]||0;
   const all=S.fin.entries.filter(e=>e.fund===fund).sort((a,b)=>a.date.localeCompare(b.date));
@@ -502,7 +505,7 @@ function vFin(){
   const list=withBal.filter(e=>m==='all'||e.date.startsWith(m)).reverse();
   const inc=list.filter(e=>e.type==='收入').reduce((s,e)=>s+(+e.amount||0),0),out=list.filter(e=>e.type==='支出').reduce((s,e)=>s+(+e.amount||0),0);
   const cat={};list.forEach(e=>{const k=e.type+'・'+(e.cat||'未分類');cat[k]=(cat[k]||0)+(+e.amount||0)});
-  let h=personaHead('fin')+lockNote('fin')+tabs('fund',FUNDS.map(f=>[f,f]),'公積金');
+  let h=personaHead('fin')+lockNote('fin')+secTabs+tabs('fund',FUNDS.map(f=>[f,f]),'公積金');
   h+=`<div class="kgrid" style="margin-bottom:14px"><div class="kpi"><div class="l">目前結餘</div><div class="v">$${money(run)}</div><div class="s">期初 ${S.fin.opening[fund]===''?'<span class="warn-t">待填</span>':'$'+money(open)}</div></div><div class="kpi"><div class="l">${m==='all'?'全部':'本期'}收入</div><div class="v ok-t">+${money(inc)}</div></div><div class="kpi a"><div class="l">${m==='all'?'全部':'本期'}支出</div><div class="v warn-t">−${money(out)}</div></div></div>`;
   h+=`<div class="bar">${ed?`<button class="btn p" onclick="editEntry()">${I('plus',15)}記一筆</button><button class="btn" onclick="editOpening()">期初餘額與分類</button>`:''}<input type="month" value="${m==='all'?'':m}" onchange="TAB.finM=this.value||'all';render()"><button class="btn sm" onclick="TAB.finM='all';render()">全部</button><span class="sp"></span><button class="btn" onclick="finExport()">匯出 Excel</button><button class="btn" onclick="finPrint()">列印報表</button></div>`;
   h+=table(['日期','收支','分類','摘要','憑證','經手人','#金額','#結餘',''],list.map(e=>[fmtD(e.date),`<span class="tag ${e.type==='收入'?'ok':'bad'}">${e.type}</span>`,esc(e.cat||''),esc(e.note||''),esc(e.voucher||''),esc(e.handler||''),(e.type==='收入'?'+':'−')+money(e.amount),money(e.bal),ed?`<button class="btn sm" onclick="editEntry('${e.id}')">編輯</button>`:'']),'這段期間沒有收支');

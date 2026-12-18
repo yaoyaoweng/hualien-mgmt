@@ -105,7 +105,7 @@ insert into public.kind_acl(kind,label,read_mode,read_groups,write_mode,write_gr
  ('edu.drawrow','主持／記錄','all','{}','groups','{edu}',false),
  ('edu.cfg','教育訓練設定','leaders','{}','groups','{edu}',false),
  ('edu.duty','值星表','all','{}','groups','{edu}',false),
- ('edu.minutes','會議記錄','leaders','{}','groups','{edu}',false),
+ ('edu.minutes','會議記錄','leaders','{}','groups','{fin}',false),
  ('biz.honor','三強三傑榮耀榜','published','{}','groups','{biz}',false),
  ('biz.lottery','抽獎紀錄','all','{}','groups','{biz}',false),
  ('biz.eip','EIP 匯入紀錄','groups','{biz}','groups','{biz}',false),
