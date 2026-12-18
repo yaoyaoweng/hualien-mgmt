@@ -187,6 +187,17 @@ tbody tr:hover{background:color-mix(in srgb,var(--soft) 60%,transparent)}tr:last
 .auth-card{width:100%;max-width:410px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:30px;box-shadow:var(--shadow)}
 .auth-brand{display:flex;gap:12px;align-items:center;margin-bottom:20px}.auth-brand b{display:block;font-size:16px;font-weight:700}.auth-brand small{display:block;font-family:var(--serif);font-size:11px;letter-spacing:.18em;color:var(--ink2)}
 .auth-card h2{font-size:18px;font-weight:600}.or{text-align:center;color:var(--ink2);font-size:12px;margin:10px 0}
+/* 課程行事曆 */
+.calhero{background:color-mix(in srgb,#E7D3BF 45%,var(--card));border:1px solid #E7D3BF;border-radius:16px;padding:18px 22px;margin-bottom:16px}.calhero h2{margin:2px 0 0;font-size:24px;font-weight:700}.calhero .en-k{color:#A67D5D}
+.calt{min-width:980px;table-layout:fixed}.calt th{background:#A67D5D;color:#fff;font-weight:500}.calt td{padding:4px 5px;vertical-align:middle}
+.calt tr.band td{background:#F4EADF;color:#7A5A40;font-weight:700;font-size:12.5px;padding:5px 12px}.calt tr.hol td{background:#FFF0E4;color:#8B4025;font-weight:500;padding:8px 10px}
+.calt tr.sub td{background:var(--soft)}.calt td.d{font-weight:700;color:#7A5A40;padding-left:12px}.calt td.c{text-align:center}.calt td.w{color:#7A5A40;font-weight:600}.calt td.sublab{font-size:12px;color:#7A5A40;padding-left:16px}
+.calt input,.calt select{width:100%;border:1px solid transparent;border-radius:6px;padding:7px 6px;background:transparent;font-size:13.5px;min-height:34px}
+.calt input:hover,.calt select:hover{border-color:var(--line);background:var(--card)}.calt input:focus,.calt select:focus{border-color:#A67D5D;background:var(--card);box-shadow:none}.calt select.empty{color:#A89C8E}
+.acts{white-space:nowrap}.ic-b{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:3px 7px;margin:1px;font-size:12px;cursor:pointer;color:var(--ink2);min-width:28px;min-height:28px}.ic-b:hover{border-color:#A67D5D;color:var(--ink)}
+.ncards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}.ncard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;box-shadow:var(--shadow)}.ncard.tom{border:2px solid #A67D5D}
+.nh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.ncard pre{white-space:pre-wrap;font:inherit;font-size:13px;line-height:1.7;background:var(--soft);border-radius:10px;padding:10px;margin:0 0 10px;flex:1}
+.chips2{display:flex;flex-wrap:wrap;gap:6px}.chip2{background:var(--soft);border-radius:999px;padding:4px 6px 4px 12px;display:inline-flex;align-items:center;gap:2px;font-size:13.5px}.chip2 button{border:0;background:none;cursor:pointer;color:var(--ink2);padding:0 6px;font-size:15px}
 /* 平板 */
 @media (max-width:1180px){.b3{grid-column:span 6}.b4{grid-column:span 6}.b5,.b7,.b8{grid-column:span 12}.vo.b4{grid-column:span 12}.ath.b6{grid-column:span 12}.r2{grid-row:auto}.qgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.side{width:216px}}
 /* 手機 */
@@ -216,6 +227,7 @@ tbody tr:hover{background:color-mix(in srgb,var(--soft) 60%,transparent)}tr:last
 <script src="core.js"></script>
 <script src="backend.js"></script>
 <script src="personas.js"></script>
+<script src="cal.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

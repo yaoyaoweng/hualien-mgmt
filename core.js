@@ -1,6 +1,6 @@
 /* 花蓮業務中心 AI 營運管理系統 — 共用核心（工具、資料、檔案產生） */
 "use strict";
-const VER='2.2.0', KEY='hl_mgmt_v1';
+const VER='2.4.0', KEY='hl_mgmt_v1';
 
 /* ---------- 小工具 ---------- */
 const $=s=>document.querySelector(s);
@@ -136,7 +136,7 @@ function blank(){return{
   ver:2,
   team:{bossName:'',bossHash:'',groups:Object.fromEntries(GK.map(k=>[k,{chair:'',vice:'',hash:''}])),locked:{}},
   announcements:[],tasks:[],log:[],roster:[],calendar:[],
-  edu:{courses:[],draw:{year:new Date().getFullYear(),hostWd:1,recWd:1,gap:6,rows:[]},duty:{members:[],rows:[],wd:1,year:new Date().getFullYear()},plan:{rules:[],exclude:[],deleted:[]},minutes:[]},
+  edu:{courses:[],draw:{year:new Date().getFullYear(),hostWd:1,recWd:1,gap:6,rows:[]},duty:{members:[],rows:[],wd:1,year:new Date().getFullYear()},plan:{rules:[],exclude:[],deleted:[]},minutes:[],cal:{hosts:[],venues:[],extra:{},holidays:{},seeded:false}},
   biz:{months:{},lottery:[],eipLog:[]},
   org:{recruits:[],plans:[]},
   fin:{entries:[],opening:{'公積金':'','營運基金':''},cats:{'收入':[],'支出':[]}},
@@ -150,7 +150,7 @@ function migrate(o){
   const S=Object.assign(blank(),o||{});const B=blank();
   for(const k of ['edu','biz','org','fin','info','event','settings','team'])S[k]=Object.assign(B[k],S[k]||{});
   for(const k of GK)if(!S.team.groups[k])S.team.groups[k]={chair:'',vice:'',hash:''};
-  S.edu.draw=Object.assign(B.edu.draw,S.edu.draw);S.edu.duty=Object.assign(B.edu.duty,S.edu.duty);S.edu.plan=Object.assign(B.edu.plan,S.edu.plan);
+  S.edu.draw=Object.assign(B.edu.draw,S.edu.draw);S.edu.duty=Object.assign(B.edu.duty,S.edu.duty);S.edu.plan=Object.assign(B.edu.plan,S.edu.plan);S.edu.cal=Object.assign(B.edu.cal,S.edu.cal||{});
   S.settings.gsheet=Object.assign({url:'',sheet:''},S.settings.gsheet||{});
   if(!S.ver||S.ver<2){
     // v1 → v2：禁用詞預設清單是 v1 自行放入的，依規格清空（使用者自己加的詞保留）
