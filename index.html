@@ -198,6 +198,13 @@ tbody tr:hover{background:color-mix(in srgb,var(--soft) 60%,transparent)}tr:last
 .ncards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}.ncard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;box-shadow:var(--shadow)}.ncard.tom{border:2px solid #A67D5D}
 .nh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.ncard pre{white-space:pre-wrap;font:inherit;font-size:13px;line-height:1.7;background:var(--soft);border-radius:10px;padding:10px;margin:0 0 10px;flex:1}
 .chips2{display:flex;flex-wrap:wrap;gap:6px}.chip2{background:var(--soft);border-radius:999px;padding:4px 6px 4px 12px;display:inline-flex;align-items:center;gap:2px;font-size:13.5px}.chip2 button{border:0;background:none;cursor:pointer;color:var(--ink2);padding:0 6px;font-size:15px}
+/* 會議記錄 */
+.minc{padding:20px 22px;margin-bottom:16px}.minc h3{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:16px}.mn{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#81728D;color:#fff;font-size:13px}
+.minc .fld{margin-bottom:12px}.minc .fld label{display:block;font-size:13px;color:var(--ink2);margin-bottom:4px}.minc textarea,.minc input{width:100%}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0 12px}
+.drop{display:block;border:1.5px dashed #C9BCD3;border-radius:12px;padding:18px;text-align:center;color:#6B5C78;background:#F6F1F8;cursor:pointer;margin-bottom:12px}
+.mgroups{display:flex;flex-direction:column;gap:10px}.mgroup{border:1px solid var(--line);border-left:3px solid #81728D;border-radius:10px;padding:10px;background:var(--soft)}
+.msg{padding:10px 12px;border-radius:10px;font-size:13.5px}.msg.ok{background:#E3F1E7;color:#2D6A45}.msg.warn{background:#FFF1DC;color:#8A5A00}
 /* 平板 */
 @media (max-width:1180px){.b3{grid-column:span 6}.b4{grid-column:span 6}.b5,.b7,.b8{grid-column:span 12}.vo.b4{grid-column:span 12}.ath.b6{grid-column:span 12}.r2{grid-row:auto}.qgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.side{width:216px}}
 /* 手機 */
@@ -228,6 +235,7 @@ tbody tr:hover{background:color-mix(in srgb,var(--soft) 60%,transparent)}tr:last
 <script src="backend.js"></script>
 <script src="personas.js"></script>
 <script src="cal.js"></script>
+<script src="min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
