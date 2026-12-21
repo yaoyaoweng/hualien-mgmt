@@ -28,4 +28,4 @@ function athenaAuditBar(){const p=audPending();const m=ym();
   return`每月最後一個週五（本月是 ${fmtShort(lastFriday(m))}），Athena 會自動產生當月草稿，確認後才算完成。${p.length?` <b class="warn-t">待確認：${p.map(audLabel).join('、')}</b>`:''}`}
 setInterval(()=>{try{athenaAuditCheck()}catch(e){}},60*60*1000);
 const _audRender=render;render=function(){const r=_audRender.apply(this,arguments);setTimeout(()=>{try{athenaAuditCheck()}catch(e){console.warn(e)}},0);return r};
-function bellGo(){const p=ROLE==='boss'?audPending():[];if(p.length){TAB.boss='audit';TAB.audM=p[0]}else{TAB.boss='tasks';TAB.bossF='open'}go('boss')}
+function bellGo(){const rd=typeof rmDue==='function'&&rmDue();if(rd){TAB.edu='line';TAB.eduM=rd.ds.slice(0,7);go('edu');return}const p=ROLE==='boss'?audPending():[];if(p.length){TAB.boss='audit';TAB.audM=p[0]}else{TAB.boss='tasks';TAB.bossF='open'}go('boss')}

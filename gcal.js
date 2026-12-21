@@ -43,8 +43,9 @@ function gcalOpen(d){window.open('https://calendar.google.com/calendar/r'+(/^\d{
 function gcalTime(t){const m=String(t||'').match(/(\d{1,2}):(\d{2})(?:\s*[–\-~～]\s*(\d{1,2}):(\d{2}))?/);if(!m)return null;
   const s=pad(+m[1])+':'+m[2];let e;if(m[3])e=pad(+m[3])+':'+m[4];else{const x=(+m[1])*60+(+m[2])+60;e=pad(Math.floor(x/60)%24)+':'+pad(x%60)}return{s,e}}
 function gcalCourseItems(from,to){return S.edu.courses.filter(c=>c.date>=from&&c.date<=to&&c.status!=='已取消'&&!calHolidays()[c.date]&&(c.topic||c.teacher)).map(c=>{const t=gcalTime(c.time);const host=hostOf(c);
-  return{hlid:c.id,date:c.date,start:t?t.s:'',end:t?t.e:'',title:'【課程】'+catTopic(c)+(c.teacher?'｜'+c.teacher:''),loc:c.venue||c.place||'',
-    desc:[c.teacher&&'講師：'+c.teacher,host&&'主持：'+host,c.venue&&'主場：'+c.venue,c.time&&'時間：'+c.time,'（由花蓮營運平台・教育訓練組同步，請在平台修改）'].filter(Boolean).join('\n')}})}
+  const first=dayCourses(c.date).filter(x=>filledC(x)&&x.status!=='已取消')[0]===c;const nt=first?noticeFor(c.date,true):'';
+  return{hlid:c.id,date:c.date,start:t?t.s:'',end:t?t.e:'',rem:typeof rmGcalMinutes==='function'?rmGcalMinutes(c):null,title:'【課程】'+catTopic(c)+(c.teacher?'｜'+c.teacher:''),loc:c.venue||c.place||'',
+    desc:[c.teacher&&'講師：'+c.teacher,host&&'主持：'+host,c.venue&&'主場：'+c.venue,c.time&&'時間：'+c.time,'（由花蓮營運平台・教育訓練組同步，請在平台修改）',nt&&'\n—— 前一晚轉發到 LINE 群組 ——\n'+nt].filter(Boolean).join('\n')}})}
 async function gcalSync(from,to,quiet){if(!gcalOn()){if(!quiet)gcalSetup();return}
   if(!can('edu')){if(!quiet)toast('只有教育訓練組可以同步課程');return}
   GC.syncing=true;if(!quiet)toast('正在同步到 Google 行事曆…');
@@ -87,8 +88,9 @@ function doPost(e){const lock=LockService.getScriptLock();lock.waitLock(30000);t
   let created=0,updated=0,deleted=0;const keep={};
   (b.items||[]).forEach(it=>{keep[it.hlid]=1;let ev=have[it.hlid];const timed=!!it.start;
     if(ev&&ev.isAllDayEvent()===timed){ev.deleteEvent();ev=null}
-    if(!ev){ev=timed?c.createEvent(it.title,d_(it.date,it.start),d_(it.date,it.end),{location:it.loc,description:it.desc}):c.createAllDayEvent(it.title,d_(it.date),{location:it.loc,description:it.desc});ev.setTag('hlid',it.hlid);created++;return}
-    let ch=false;
+    const rem_=()=>{if(it.rem==null)return false;const pr=ev.getPopupReminders();if(pr.length===1&&pr[0]===it.rem)return false;ev.removeAllReminders();ev.addPopupReminder(it.rem);return true};
+    if(!ev){ev=timed?c.createEvent(it.title,d_(it.date,it.start),d_(it.date,it.end),{location:it.loc,description:it.desc}):c.createAllDayEvent(it.title,d_(it.date),{location:it.loc,description:it.desc});ev.setTag('hlid',it.hlid);rem_();created++;return}
+    let ch=rem_();
     if(ev.getTitle()!==it.title){ev.setTitle(it.title);ch=true}
     if(ev.getLocation()!==it.loc){ev.setLocation(it.loc);ch=true}
     if(ev.getDescription()!==it.desc){ev.setDescription(it.desc);ch=true}

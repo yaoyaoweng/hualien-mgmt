@@ -75,7 +75,7 @@ function shell(inner){
   const me=CLOUD?(ME.display_name||ME.email):roleName(ROLE);
   const rl=GROUPS[ROLE]?GUI[ROLE].short+(CLOUD?'負責人':''):(ROLE_LABEL[ROLE]||'');
   const ini=(CLOUD?(ME.display_name||ME.email||'?'):(ROLE==='boss'?(S.team.bossName||'主'):GROUPS[ROLE]?GROUPS[ROLE].name:'訪')).trim().slice(0,1).toUpperCase();
-  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0);
+  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0)+(typeof rmDue==='function'&&rmDue()?1:0);
   const bn=[['dash','home','首頁'],['groups','grid','組別'],['cal','calendar','行事曆'],['event','clipboard','報名'],['me','person','我的']];
   return`<div class="app"><aside class="side">
    <div class="brand"><span class="logo">H</span><div><b>花蓮業務中心</b><small>TEAM WORKSPACE</small></div></div>
@@ -157,6 +157,7 @@ function vDash(){
     <svg viewBox="0 0 300 120" aria-hidden="true"><path d="M150 10 290 66 150 118 10 66Z" fill="#F7F1E6" stroke="#D9CBB4"/><path d="M150 10 220 38 150 66 80 38Z" fill="#DCE7DE"/><path d="M80 38 150 66 80 92 10 66Z" fill="#E7D3BF"/><path d="M220 38 290 66 220 92 150 66Z" fill="#EDDCE0"/><path d="M150 66 220 92 150 118 80 92Z" fill="#D8E3EB"/></svg>
     <div class="vo-f"><span class="tag">規劃中</span><span class="mute">空間設計確認後開放</span></div></div>`;
   if(typeof athenaAuditNote==='function')o+=athenaAuditNote();
+  if(typeof rmCard==='function')o+=rmCard();
   if(ROLE==='boss'&&!CLOUD&&days>14)o+=`<div class="note warn b12">${I('alert',16)} ${days>900?'還沒有備份過':'已經 '+days+' 天沒備份'}，換手機或清除瀏覽器會讓資料消失。<a href="#settings">前往備份</a></div>`;
   // 今日行程
   o+=`<div class="c b4"><div class="ch">今日行程<span class="sp"></span><span class="mute">${todayItems.length} 項</span></div>${todayItems.length?todayItems.slice(0,5).map(i=>`<div class="row"><b class="tm">${esc(i.time||'全天')}</b><span class="bar-v" style="background:${i.color}"></span><span class="grow">${esc(i.title)}</span></div>`).join(''):'<div class="empty-s">今天沒有排定的行程</div>'}</div>`;
