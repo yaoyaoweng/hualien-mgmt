@@ -245,7 +245,7 @@ function personaHead(g){const p=persona(g);const ts=S.tasks.filter(x=>x.group===
 /* ========== 任務與管理（Athena 主控） ========== */
 function vBoss(){
   const isB=ROLE==='boss';
-  const list=[['tasks','任務交辦'],['progress','各組進度'],...(isB?[['ann','公告'],['team',CLOUD?'帳號與權限':'團隊與權限'],['log',CLOUD?'修改紀錄':'操作紀錄']]:[])];
+  const list=[['tasks','任務交辦'],['progress','各組進度'],...(isB?[...ATH_TOOLS.map(t=>[t[0],t[1]]),['ann','公告'],['team',CLOUD?'帳號與權限':'團隊與權限'],['log',CLOUD?'修改紀錄':'操作紀錄']]:[])];
   const tab=list.some(x=>x[0]===TAB.boss)?TAB.boss:'tasks';
   let h=personaHeadAthena()+tabs('boss',list,'tasks');
   const t=today();
@@ -270,13 +270,16 @@ function vBoss(){
     h+=table(['日期','內容','置頂','操作'],S.announcements.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(a=>[fmtD(a.date),esc(a.text),a.pin?'<span class="tag gold">置頂</span>':'',`<button class="btn sm" onclick="editAnn('${a.id}')">編輯</button> <button class="btn sm danger-t" onclick="delItem(S.announcements,'${a.id}')">刪除</button>`]),'還沒有公告');
   }
   if(tab==='team')h+=CLOUD?accountsView():teamLocalView();
+  const tool=ATH_TOOLS.find(t=>t[0]===tab);
+  if(tool)h+=`<div class="bar"><span class="mute">${tool[3]}</span><span class="sp"></span><a class="btn sm" href="tools/${tool[2]}/" target="_blank" rel="noopener">在新視窗開啟</a></div><iframe class="toolf" src="tools/${tool[2]}/" title="${tool[1]}"></iframe>`;
   if(tab==='log'){
     if(CLOUD){h+=`<div id="auditBox"><div class="mute">讀取中…</div></div>`;setTimeout(loadAudit,0)}
     else h+=table(['時間','身分','動作'],S.log.slice(0,200).map(l=>[new Date(l.t).toLocaleString('zh-TW',{hour12:false}),esc(l.who),esc(l.msg)]),'沒有紀錄');
   }
   return h;
 }
-function personaHeadAthena(){const p=persona('athena');return`<div class="ghead" style="--gc:#244B43;--gl:#DCE7DE">${avatar('athena',52)}<div class="grow"><div class="en-k">EXECUTIVE OFFICE</div><h2>秘書長辦公室</h2><div class="mute">${esc(p.name)}・任務交辦、五組進度${ROLE==='boss'?'、公告、帳號與權限':''}</div></div></div>`}
+const ATH_TOOLS=[['audit','每月稽核表','audit','業務中心每月自行管理檢核表，可下載 Word'],['sclaim','業務請款單','sales-claim','業務請款單產生器'],['tclaim','出差請款單','trip-claim','出差旅費報告表＋請款單產生器'],['lmap','學習地圖','learningmap','花蓮學習地圖追蹤']];
+function personaHeadAthena(){const p=persona('athena');return`<div class="ghead" style="--gc:#244B43;--gl:#DCE7DE">${avatar('athena',52)}<div class="grow"><div class="en-k">EXECUTIVE OFFICE</div><h2>秘書長辦公室</h2><div class="mute">${esc(p.name)}・任務交辦、五組進度${ROLE==='boss'?'、每月稽核、請款單、學習地圖、公告、帳號與權限':''}</div></div></div>`}
 function teamLocalView(){
   let h=`<div class="card gold-b" style="margin-bottom:14px"><h3><span class="ttl">單位主管</span></h3><div class="bar" style="margin:0"><span>稱呼：<b>${esc(S.team.bossName||'（未填）')}</b></span><span class="sp"></span><button class="btn sm" onclick="bossEdit()">修改稱呼／密碼</button></div></div>`;
   h+=table(['組別','主委','副主委','組別密碼','編輯權限','操作'],GK.map(k=>{const g=S.team.groups[k];return[`<b>${GROUPS[k].name}</b>`,esc(g.chair||'—'),esc(g.vice||'—'),g.hash?'<span class="tag ok">已設定</span>':'<span class="tag bad">未設定</span>',S.team.locked[k]?'<span class="tag w">鎖定</span>':'<span class="tag ok">開放</span>',`<button class="btn sm" onclick="groupEdit('${k}')">設定</button> <button class="btn sm" onclick="S.team.locked['${k}']=!S.team.locked['${k}'];log('${GROUPS[k].name} '+(S.team.locked['${k}']?'鎖定':'開放')+'編輯');save();render()">${S.team.locked[k]?'開放':'鎖定'}</button>`]}));
