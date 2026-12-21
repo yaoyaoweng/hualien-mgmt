@@ -27,7 +27,7 @@ function tabs(key,list,def){const cur=TAB[key]||def;return`<div class="tabs">${l
 
 /* ========== 可見範圍（與資料庫權限一致；真正的限制在後端） ========== */
 function canSee(r){
-  if(r==='dash'||r==='cal'||r==='settings'||r==='ai'||r==='event'||r==='roster'||r==='edu'||r==='biz')return true;
+  if(r==='dash'||r==='office'||r==='cal'||r==='settings'||r==='ai'||r==='event'||r==='roster'||r==='edu'||r==='biz')return true;
   if(r==='boss')return ROLE==='boss'||!!GROUPS[ROLE];
   if(r==='fin')return seeFin();
   if(r==='org')return ROLE==='boss'||ROLE==='org';
@@ -35,7 +35,7 @@ function canSee(r){
   return false}
 
 /* ========== 路由 ========== */
-const ROUTES={dash:'首頁',cal:'行事曆',boss:'秘書長辦公室',edu:'教育訓練組',org:'組織發展組',biz:'業務推動組',info:'資訊推動組',fin:'總務財務組',event:'活動與課程報名',roster:'人員名冊',ai:'我的幕僚',settings:'設定'};
+const ROUTES={dash:'首頁',office:'虛擬辦公室',cal:'行事曆',boss:'秘書長辦公室',edu:'教育訓練組',org:'組織發展組',biz:'業務推動組',info:'資訊推動組',fin:'總務財務組',event:'活動與課程報名',roster:'人員名冊',ai:'我的幕僚',settings:'設定'};
 let R=location.hash.slice(1).split('/')[0]||'dash';if(!ROUTES[R])R='dash';
 const TAB={};
 window.addEventListener('hashchange',()=>{const r=location.hash.slice(1).split('/')[0]||'dash';if(ROUTES[r]){R=r;render();window.scrollTo(0,0)}});
@@ -55,6 +55,7 @@ const ICON_PATHS={
   person:'<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
+  building:'<path d="M3.5 20.5h17"/><path d="M5.5 20.5V9.5L12 5l6.5 4.5v11"/><path d="M9.5 20.5v-4h5v4M9 11.5h1.5M13.5 11.5H15"/>',
   more:'<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
   right:'<path d="m9.5 6 6 6-6 6"/>', left:'<path d="m14.5 6-6 6 6 6"/>',
   bell:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
@@ -67,7 +68,7 @@ const ICON_PATHS={
 };
 function I(n,s=18){return`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[n]||''}</svg>`}
 const GUI={edu:{icon:'book',short:'教育訓練組',en:'LEARNING STUDIO'},org:{icon:'users',short:'組織發展組',en:'GROWTH STUDIO'},biz:{icon:'chart',short:'業務推動組',en:'PERFORMANCE & HONOR'},info:{icon:'megaphone',short:'資訊推動組',en:'CREATIVE STUDIO'},fin:{icon:'wallet',short:'總務財務組',en:'FINANCE & ADMIN'}};
-const RICON={dash:'home',boss:'tasks',cal:'calendar',event:'clipboard',roster:'idcard',ai:'person',settings:'settings',edu:'book',org:'users',biz:'chart',info:'megaphone',fin:'wallet'};
+const RICON={dash:'home',office:'building',boss:'tasks',cal:'calendar',event:'clipboard',roster:'idcard',ai:'person',settings:'settings',edu:'book',org:'users',biz:'chart',info:'megaphone',fin:'wallet'};
 function navItem(k){if(!canSee(k))return'';const on=R===k?' on':'';const sl=GROUPS[k]||k==='boss'?SLOT[k==='boss'?'athena':k]:null;
   const label=k==='boss'?'秘書長辦公室':sl?GUI[k].short:ROUTES[k];
   return`<a class="ni${on}" onclick="go('${k}')">${sl?avatar(k==='boss'?'athena':k,24):`<span class="nic">${I(RICON[k],18)}</span>`}<span class="nt">${label}</span>${sl?`<span class="ndot" style="background:${sl.color}"></span>`:''}</a>`}
@@ -79,10 +80,11 @@ function shell(inner){
   const bn=[['dash','home','首頁'],['groups','grid','組別'],['cal','calendar','行事曆'],['event','clipboard','報名'],['me','person','我的']];
   return`<div class="app"><aside class="side">
    <div class="brand"><span class="logo">H</span><div><b>花蓮業務中心</b><small>TEAM WORKSPACE</small></div></div>
-   <nav class="nav">${['dash','cal'].map(navItem).join('')}<div class="sep">組別工作空間</div>${['boss',...GK].map(navItem).join('')}<div class="sep">共用</div>${['event','roster'].map(navItem).join('')}<div class="sep">個人</div>${['ai','settings'].map(navItem).join('')}</nav>
+   <nav class="nav">${['dash','office','cal'].map(navItem).join('')}<div class="sep">組別工作空間</div>${['boss',...GK].map(navItem).join('')}<div class="sep">共用</div>${['event','roster'].map(navItem).join('')}<div class="sep">個人</div>${['ai','settings'].map(navItem).join('')}</nav>
    <div class="me" onclick="${CLOUD?'accountMenu()':'switchRole()'}"><span class="ini">${esc(ini)}</span><span><b>${esc(me)}</b><small>${esc(rl)}</small></span></div>
    <div class="sidefoot">v${VER}・${CLOUD?'雲端版':'本機試用模式'}</div></aside>
   <div class="main"><header class="top"><div class="tb-brand"><span class="logo sm">H</span><b>花蓮業務中心</b></div><h1>${R==='dash'?'':ROUTES[R]}</h1>${CLOUD?'<span id="syncBadge" class="sync" data-st="ok">已同步</span>':''}
+   <button class="modebtn" onclick="voToggle()" title="${R==='office'?'切換到一般工作模式':'切換到虛擬辦公室'}">${R==='office'?I('grid',17)+'<span>工作模式</span>':I('building',17)+'<span>虛擬辦公室</span>'}</button>
    ${ROLE==='boss'||GROUPS[ROLE]?`<button class="bell" aria-label="提醒 ${alerts} 件" onclick="bellGo()">${I('bell',18)}${alerts?`<span class="bdot">${alerts}</span>`:''}</button>`:''}
    <button class="chip" onclick="${CLOUD?'accountMenu()':'switchRole()'}"><span class="ini sm">${esc(ini)}</span><span class="chip-t">${esc(me)}</span></button></header>
   <main class="content">${inner}</main></div></div>
@@ -153,9 +155,7 @@ function vDash(){
     <div class="wl-s">${d.getMonth()+1} 月 ${d.getDate()} 日 星期${WD[d.getDay()]}　·　今天 ${todayItems.length} 項行程${lead?`、${mine.length} 件待辦${overdue.length?`，其中 ${overdue.length} 件已逾期`:''}`:''}</div>
     <div class="wl-b"><button class="wb1" onclick="${enter[0]}">${enter[1]}</button>${lead?`<button class="wb2" onclick="TAB.boss='tasks';go('boss')">查看待辦</button>`:''}</div></div>
     <div class="wl-p">${avatar(heroSlot,128,'wl-av')}<div class="wl-pn">${esc(hp.name)}</div><div class="wl-pt">${esc(heroSlot==='athena'?(hp.title||'秘書長'):GUI[heroSlot].short)}</div></div></section>`;
-  o+=`<div class="vo b4"><div class="en-k">VIRTUAL OFFICE</div><div class="vo-t">虛擬辦公室</div><div class="mute">十個空間的辦公室導覽</div>
-    <svg viewBox="0 0 300 120" aria-hidden="true"><path d="M150 10 290 66 150 118 10 66Z" fill="#F7F1E6" stroke="#D9CBB4"/><path d="M150 10 220 38 150 66 80 38Z" fill="#DCE7DE"/><path d="M80 38 150 66 80 92 10 66Z" fill="#E7D3BF"/><path d="M220 38 290 66 220 92 150 66Z" fill="#EDDCE0"/><path d="M150 66 220 92 150 118 80 92Z" fill="#D8E3EB"/></svg>
-    <div class="vo-f"><span class="tag">規劃中</span><span class="mute">空間設計確認後開放</span></div></div>`;
+  o+=voDashCard();
   if(typeof athenaAuditNote==='function')o+=athenaAuditNote();
   if(typeof wkNote==='function')o+=wkNote();
   if(typeof bdayNote==='function')o+=bdayNote();
@@ -655,7 +655,7 @@ function applyPack(p){
 
 /* ========== 主題與主繪製 ========== */
 function applyTheme(){const pf=Prefs.get('_prefs')||{};const r=document.documentElement;r.dataset.theme=pf.theme==='dark'?'dark':'light';if(pf.accent)r.style.setProperty('--brand',pf.accent);else r.style.removeProperty('--brand');document.querySelector('meta[name=theme-color]').content=pf.theme==='dark'?'#1C1B18':'#F6F2EB'}
-const VIEWS={dash:vDash,cal:vCal,boss:vBoss,roster:vRoster,edu:vEdu,biz:vBiz,org:vOrg,fin:vFin,info:vInfo,event:vEvent,ai:vAI,settings:vSettings};
+const VIEWS={dash:vDash,office:vOffice,cal:vCal,boss:vBoss,roster:vRoster,edu:vEdu,biz:vBiz,org:vOrg,fin:vFin,info:vInfo,event:vEvent,ai:vAI,settings:vSettings};
 let NEED_PW=/type=(invite|recovery)/.test(location.hash), BOOT_VIEW=null;
 function render(){applyTheme();const root=$('#root');
   if(BOOT_VIEW){root.innerHTML=BOOT_VIEW;return}
@@ -665,7 +665,7 @@ function render(){applyTheme();const root=$('#root');
 async function boot(){
   BOOT_VIEW=null;
   if(KEY_ERR){BOOT_VIEW=`<div class="auth"><div class="auth-card"><h2>設定錯誤</h2><p>config.js 放了 Secret／service_role 金鑰。這把金鑰能繞過所有權限，<b>絕對不能放在網頁裡</b>。</p><p>請立刻到 Supabase 後台 Settings → API Keys 把這把 Secret key 作廢重建，再把 config.js 改成 Publishable key。</p></div></div>`;render();return}
-  if(!CLOUD){await Prefs.load();await Portraits.loadAll(SLOTS.map(s=>s.slot));render();return}
+  if(!CLOUD){await Prefs.load();voStartRoute();await Portraits.loadAll(SLOTS.map(s=>s.slot));render();return}
   try{
     const ses=await Cloud.session();
     if(!ses){BOOT_VIEW=loginView();render();return}
@@ -675,7 +675,7 @@ async function boot(){
     if(!me.active){BOOT_VIEW=inactiveView();render();return}
     if(me.role!=='admin'&&!(await Cloud.hasAdmin())){BOOT_VIEW=claimView();render();return}
     setRole(roleFromProfile(me));
-    await Prefs.load();await Portraits.loadAll(SLOTS.map(s=>s.slot));
+    await Prefs.load();voStartRoute();await Portraits.loadAll(SLOTS.map(s=>s.slot));
     try{await Cloud.pull()}catch(e){const c=localStorage.getItem('hl_cloud_cache_'+me.id);if(c){S=migrate(JSON.parse(c));toast('目前離線，顯示上次同步的資料',3500)}else throw e}
     render();
   }catch(e){console.error(e);BOOT_VIEW=loginView('連線失敗：'+esc(e.message||''));render()}
