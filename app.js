@@ -157,6 +157,7 @@ function vDash(){
     <svg viewBox="0 0 300 120" aria-hidden="true"><path d="M150 10 290 66 150 118 10 66Z" fill="#F7F1E6" stroke="#D9CBB4"/><path d="M150 10 220 38 150 66 80 38Z" fill="#DCE7DE"/><path d="M80 38 150 66 80 92 10 66Z" fill="#E7D3BF"/><path d="M220 38 290 66 220 92 150 66Z" fill="#EDDCE0"/><path d="M150 66 220 92 150 118 80 92Z" fill="#D8E3EB"/></svg>
     <div class="vo-f"><span class="tag">規劃中</span><span class="mute">空間設計確認後開放</span></div></div>`;
   if(typeof athenaAuditNote==='function')o+=athenaAuditNote();
+  if(typeof wkNote==='function')o+=wkNote();
   if(typeof bdayNote==='function')o+=bdayNote();
   if(typeof rmCard==='function')o+=rmCard();
   if(ROLE==='boss'&&!CLOUD&&days>14)o+=`<div class="note warn b12">${I('alert',16)} ${days>900?'還沒有備份過':'已經 '+days+' 天沒備份'}，換手機或清除瀏覽器會讓資料消失。<a href="#settings">前往備份</a></div>`;
@@ -248,7 +249,7 @@ function personaHead(g){const p=persona(g);const ts=S.tasks.filter(x=>x.group===
 /* ========== 任務與管理（Athena 主控） ========== */
 function vBoss(){
   const isB=ROLE==='boss';
-  const list=[['tasks','任務交辦'],['progress','各組進度'],...(isB?[...ATH_TOOLS.map(t=>[t[0],t[1]]),['ann','公告'],['team',CLOUD?'帳號與權限':'團隊與權限'],['log',CLOUD?'修改紀錄':'操作紀錄']]:[])];
+  const list=[['tasks','任務交辦'],['progress','各組進度'],...(isB?[['week','每週摘要'],...ATH_TOOLS.map(t=>[t[0],t[1]]),['ann','公告'],['team',CLOUD?'帳號與權限':'團隊與權限'],['log',CLOUD?'修改紀錄':'操作紀錄']]:[])];
   const tab=list.some(x=>x[0]===TAB.boss)?TAB.boss:'tasks';
   let h=personaHeadAthena()+tabs('boss',list,'tasks');
   const t=today();
@@ -269,6 +270,7 @@ function vBoss(){
       <div class="progress"><div class="prog"><i style="width:${pct}%;background:var(--gc)"></i></div><b>${pct}%</b></div>
       <div class="mute">任務 ${ts.length}・完成 ${done}・待核 ${rv}${od?`・<span class="warn-t">逾期 ${od}</span>`:''}</div><div class="mute">${moduleStat(k)}</div></div>`}).join('')}</div>`;
   }
+  if(tab==='week')h+=wkView();
   if(tab==='ann'){
     h+=`<div class="bar"><button class="btn gold" onclick="editAnn()">${I('plus',15)}發布公告</button><span class="mute">公告會顯示在每位成員的首頁${CLOUD?'':'（本機模式需匯入團隊設定包）'}</span></div>`;
     h+=table(['日期','內容','置頂','操作'],S.announcements.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(a=>[fmtD(a.date),esc(a.text),a.pin?'<span class="tag gold">置頂</span>':'',`<button class="btn sm" onclick="editAnn('${a.id}')">編輯</button> <button class="btn sm danger-t" onclick="delItem(S.announcements,'${a.id}')">刪除</button>`]),'還沒有公告');
