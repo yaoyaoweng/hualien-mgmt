@@ -34,6 +34,7 @@ function wkRisks(){const t=today(),m=ym(),R=[];const add=(lv,g,text,go)=>R.push(
   if(+t.slice(8)>=10){const b=(S.biz.months||{})[pm];if(!b||b.st!=='已公布')add('w','biz',`${+pm.slice(5)} 月榮耀榜還沒公布`,`TAB.biz='honor';TAB.bizM='${pm}';go('biz')`)}
   // 資訊：逾期未發文
   const lp=(S.info.posts||[]).filter(p=>p.date<t&&p.date>=addDays(t,-14)&&!['已發文','取消'].includes(p.status));if(lp.length)add('w','info',`${lp.length} 篇排程貼文過了日期還沒發`,`go('info')`);
+  const emiOld=(S.info.emi||[]).filter(x=>x.st!=='已解決'&&x.date&&x.date<addDays(t,-7));if(emiOld.length)add('w','info',`${emiOld.length} 個 EMI 系統問題超過一週還沒解決`,`TAB.info='emi';go('info')`);
   // 稽核、生日、會議
   if(typeof audPending==='function'&&audPending().length)add('w',null,`稽核表草稿等你確認`,`TAB.boss='audit';go('boss')`);
   if(typeof bdayAlert==='function'){const a=bdayAlert();if(a)add('w','fin',`${+a.m.slice(5)} 月壽星 ${a.L.length} 位，慶生會還沒準備`,`TAB.finSec='bday';go('fin')`)}

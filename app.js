@@ -232,7 +232,7 @@ function vCal(){const m=TAB.calM||ym();const t=today();const dim=new Date(+m.sli
   return h}
 function groupCard(k,span){const t=today(),m=ym();const p=persona(k);const lead=ROLE==='boss'||!!GROUPS[ROLE];
   const ts=S.tasks.filter(x=>x.group===k&&x.status!=='完成');const od=ts.filter(x=>x.due&&x.due<t).length;
-  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'一三五發文排程、文案、禁用詞檢查',fin:'公基金、營運基金、教育訓練費用三本帳、活動記帳、同仁生日'}[k];
+  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'FB 粉專發文、行動投保率、EMI 問題回報',fin:'公基金、營運基金、教育訓練費用三本帳、活動記帳、同仁生日'}[k];
   let foot='';
   if(k==='edu'){const nx=S.edu.courses.filter(c=>c.date>=t&&c.status!=='已取消').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];foot=nx?`下一堂 ${fmtShort(nx.date)} ${nx.topic}`:'尚未排下一堂課'}
   if(k==='org'){const pl=S.event.events.filter(e=>['org','biz'].includes(e.g)&&['規劃中','待主管核准'].includes(e.st)).length;foot=`本月報聘 ${orgRecs('hire',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場${pl?`・企劃待處理 ${pl}`:''}`}
@@ -315,7 +315,7 @@ function moduleStat(k){const t=today(),m=ym();switch(k){
   case'biz':{const b=S.biz.months[m];return`本月榮耀榜 ${b&&(b.strong||[]).some(x=>x.dept)?'已填':'未填'}`}
   case'org':return`本月報聘 ${orgRecs('hire',m).length} 人・新秀財補 ${orgRecs('rookie',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場`;
   case'fin':return seeFin()?`本月收支 ${S.fin.entries.filter(e=>e.date.startsWith(m)).length} 筆`:'財務資料僅限財務組與主管';
-  case'info':return`本月貼文 ${S.info.posts.filter(p=>p.date.startsWith(m)).length} 則・已發 ${S.info.posts.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length}`;}return''}
+  case'info':{const s=typeof mobSum==='function'?mobSum(m):null;const eo=(S.info.emi||[]).filter(x=>x.st!=='已解決').length;return`本月貼文 ${S.info.posts.filter(p=>p.date.startsWith(m)).length} 則・已發 ${S.info.posts.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length}${s&&s.p!=null?`・行動投保 ${s.p}%`:''}${eo?`・EMI 待解決 ${eo}`:''}`}}return''}
 function editTask(id){const x=id?S.tasks.find(a=>a.id===id):{};form(id?'編輯任務':'交辦任務',[
   {k:'title',label:'任務內容',req:1},{k:'group',label:'交辦組別',type:'select',opts:GK.map(k=>[k,GROUPS[k].name+'（'+pName(k)+'）']),half:1},{k:'owner',label:'負責人',half:1},
   {k:'due',label:'期限',type:'date',half:1},{k:'pri',label:'優先',type:'select',opts:['一般','急'],half:1},{k:'status',label:'狀態',type:'select',opts:['待辦','進行中','待核','完成','退回']},{k:'note',label:'說明',type:'textarea'}],x,o=>{
@@ -542,12 +542,14 @@ function finPrint(){const f=FUNDS.includes(TAB.fund)?TAB.fund:'公基金',y=TAB.
 
 /* ========== 資訊推動組 ========== */
 function vInfo(){
-  const ed=can('info');let h=personaHead('info')+lockNote('info')+tabs('info',[['posts','一三五發文排程'],['check','禁用詞檢查']],'posts');const tab=TAB.info||'posts';
+  const ed=can('info');let h=personaHead('info')+lockNote('info')+tabs('info',[['posts','FB 粉專發文'],['mobile','行動投保率'],['emi','EMI 問題回報'],['check','禁用詞檢查']],'posts');const tab=TAB.info||'posts';
+  if(tab==='mobile')h+=mobView(ed);
+  if(tab==='emi')h+=emiView(ed);
   if(tab==='posts'){
     const m=TAB.infoM||ym();const t=today();const list=S.info.posts.filter(p=>p.date.startsWith(m)).sort((a,b)=>a.date.localeCompare(b.date));const done=list.filter(p=>p.status==='已發文').length;
-    h+=`<div class="note">Facebook 粉專：<b>尚未串接</b>。系統只管理排程與文案，「已發文」由負責人發文後手動標記。</div>`;
+    h+=`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">Facebook 粉專：${S.info.fbUrl?`<a href="${esc(S.info.fbUrl)}" target="_blank" rel="noopener">${esc(S.info.fbUrl.replace(/^https?:\/\/(www\.)?/,''))}</a>`:'<b>還沒設定粉專網址</b>'}。按貼文旁的「複製並開啟粉專」，文案會先複製好，貼上就能發文；發完記得按「已發文」。</span>${ed?`<button class="btn sm" onclick="fbSet()">設定粉專網址</button>`:''}</div>`;
     h+=`<div class="bar"><button class="btn sm" onclick="TAB.infoM=shiftM('${m}',-1);render()">${I('left',16)}</button><input type="month" value="${m}" onchange="TAB.infoM=this.value;render()"><button class="btn sm" onclick="TAB.infoM=shiftM('${m}',1);render()">${I('right',16)}</button>${ed?`<button class="btn gold" onclick="genPosts('${m}')">產生本月一三五排程</button><button class="btn" onclick="editPost()">${I('plus',15)}單篇</button>`:''}<span class="sp"></span><span class="mute">已發 ${done}/${list.length}</span></div>`;
-    h+=table(['日期','主題','類別','狀態',''],list.map(p=>{const late=p.date<t&&!['已發文','取消'].includes(p.status);return[fmtD(p.date),`<b>${esc(p.topic||'（未定主題）')}</b>${p.text?`<br><span class="mute">${esc(p.text.slice(0,40))}${p.text.length>40?'…':''}</span>`:''}`,esc(p.cat||''),`<span class="tag ${p.status==='已發文'?'ok':late?'bad':p.status==='草稿'?'w':''}">${late?'逾期・':''}${esc(p.status)}</span>`,`${p.text?`<button class="btn sm" onclick="copy(S.info.posts.find(x=>x.id==='${p.id}').text)">複製</button> `:''}${ed?`<button class="btn sm" onclick="editPost('${p.id}')">編輯</button>`:''}`]}),'這個月還沒有排程');
+    h+=table(['日期','主題','類別','狀態',''],list.map(p=>{const late=p.date<t&&!['已發文','取消'].includes(p.status);return[fmtD(p.date),`<b>${esc(p.topic||'（未定主題）')}</b>${p.text?`<br><span class="mute">${esc(p.text.slice(0,40))}${p.text.length>40?'…':''}</span>`:''}`,esc(p.cat||''),`<span class="tag ${p.status==='已發文'?'ok':late?'bad':p.status==='草稿'?'w':''}">${late?'逾期・':''}${esc(p.status)}</span>`,`${p.text?`<button class="btn sm teal" onclick="fbGo('${p.id}')">複製並開啟粉專</button> `:''}${ed&&p.text&&!['已發文','取消'].includes(p.status)?`<button class="btn sm" onclick="fbDone('${p.id}')">已發文</button> `:''}${p.link&&/^https:\/\//.test(p.link)?`<a class="btn sm" href="${esc(p.link)}" target="_blank" rel="noopener">看貼文</a> `:''}${ed?`<button class="btn sm" onclick="editPost('${p.id}')">編輯</button>`:''}`]}),'這個月還沒有排程');
   }
   if(tab==='check'){
     h+=`<div class="card"><h3><span class="ttl">貼文禁用詞檢查</span></h3><textarea id="ck" rows="7" placeholder="把要發的貼文貼在這裡">${esc(TAB.ck||'')}</textarea><div class="bar" style="margin-top:8px"><button class="btn teal" onclick="TAB.ck=$('#ck').value;render()">檢查</button></div>${TAB.ck!=null?checkOut(TAB.ck):''}<p class="mute">禁用詞檢查只是提醒，不等於法規合規保證。</p></div>
@@ -556,6 +558,9 @@ function vInfo(){
   return h}
 function saveBanned(){const ls=splitLines($('#bw').value);S.info.banned=[];S.info.alts={};for(const l of ls){const[w,a]=l.split('=').map(s=>s.trim());if(!w)continue;S.info.banned.push(w);if(a)S.info.alts[w]=a}log('更新禁用詞表');save();toast('已儲存')}
 function checkOut(t){if(!t.trim())return'';const hits=S.info.banned.filter(w=>w&&t.includes(w));let out=esc(t);S.info.banned.slice().sort((a,b)=>b.length-a.length).forEach(w=>{if(w)out=out.split(esc(w)).join(`\u0000${esc(w)}\u0001`)});out=out.replace(/\u0000/g,'<span class="hl">').replace(/\u0001/g,'</span>');return`<p>${!S.info.banned.length?'<span class="tag w">尚未建立禁用詞表</span>':hits.length?`<span class="tag bad">發現 ${hits.length} 個需注意的詞</span> ${hits.map(w=>esc(w)+(S.info.alts[w]?'→建議：'+esc(S.info.alts[w]):'')).join('、')}`:'<span class="tag ok">沒有發現禁用詞</span>'}</p><div class="pre">${out}</div>`}
+function fbSet(){form('Facebook 粉專網址',[{k:'u',label:'粉專網址（例：https://www.facebook.com/你的粉專）'}],{u:S.info.fbUrl||''},o=>{const u=(o.u||'').trim();if(u&&!/^https:\/\/(www\.|m\.)?(facebook|fb)\.com\//.test(u)){toast('請貼 facebook.com 開頭的網址');return false}S.info.fbUrl=u;log('設定粉專網址')})}
+function fbGo(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;const hits=S.info.banned.filter(w=>w&&(p.text||'').includes(w));copy(p.text||'');if(hits.length)toast('已複製，但含禁用詞：'+hits.join('、'));window.open(S.info.fbUrl||'https://www.facebook.com/','_blank','noopener')}
+function fbDone(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;form('標記已發文',[{k:'link',label:'貼文連結（選填，貼上 FB 貼文網址）'}],{link:p.link||''},o=>{const lk=(o.link||'').trim();if(lk&&!/^https:\/\//.test(lk)){toast('連結要是 https:// 開頭');return false}p.status='已發文';p.link=lk;log('已發文 '+p.date)})}
 function genPosts(m){const[y,mo]=m.split('-').map(Number);let n=0;for(let d=new Date(y,mo-1,1);d.getMonth()===mo-1;d.setDate(d.getDate()+1)){if([1,3,5].includes(d.getDay())){const s=iso(d);if(!S.info.posts.some(p=>p.date===s)){S.info.posts.push({id:uid(),date:s,topic:'',cat:'',status:'規劃',text:'',link:''});n++}}}log('產生 '+m+' 發文排程 '+n+' 則');save();render();toast(n?'新增 '+n+' 則':'本月排程已存在')}
 function editPost(id){const p=id?S.info.posts.find(x=>x.id===id):{date:today(),status:'規劃'};form(id?'編輯貼文':'新增貼文',[{k:'date',label:'發文日',type:'date',req:1,half:1},{k:'status',label:'狀態',type:'select',opts:['規劃','草稿','已審核','已發文','取消'],half:1},{k:'topic',label:'主題'},{k:'cat',label:'類別',list:[...new Set(S.info.posts.map(x=>x.cat).filter(Boolean))]},{k:'text',label:'貼文內容',type:'textarea',rows:6},{k:'link',label:'發文連結'}],p,o=>{const hits=S.info.banned.filter(w=>w&&(o.text||'').includes(w));if(hits.length)toast('注意：含禁用詞：'+hits.join('、'));if(id)Object.assign(p,o);else S.info.posts.push({id:uid(),...o});log('貼文 '+o.date+' '+o.status)},id?`<button class="btn danger-t" onclick="closeModal();delItem(S.info.posts,'${id}')">刪除</button>`:'')}
 
