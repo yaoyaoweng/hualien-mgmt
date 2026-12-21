@@ -1,0 +1,114 @@
+/* ========== Google 行事曆「公勝花蓮」串接 ==========
+   透過主管自己帳號部署的 Google Apps Script 網頁應用程式讀寫行事曆：
+   ・讀：行事曆頁、首頁「今日行程」顯示 Google 上的行程
+   ・寫：教育訓練組月課表的課程自動同步到 Google（只動本系統建立的事件，不會碰你手動建立的行程） */
+"use strict";
+const GCAL_TZ='Asia/Taipei';
+function gcfg(){S.settings.gcal=Object.assign({url:'',key:'',calName:'公勝花蓮'},S.settings.gcal||{});return S.settings.gcal}
+function gcalOn(){const g=gcfg();return!!(g.url&&g.key)}
+const GC={months:{},loading:{},err:'',last:''};
+
+async function gcalCall(action,body,q){const g=gcfg();if(!gcalOn())throw new Error('尚未設定 Google 行事曆');
+  let r;
+  if(body){r=await fetch(g.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,action,key:g.key})})}
+  else{r=await fetch(g.url+(g.url.includes('?')?'&':'?')+new URLSearchParams({action,key:g.key,...(q||{})}))}
+  if(!r.ok)throw new Error('Google 連線失敗（'+r.status+'）');
+  let j;try{j=await r.json()}catch(e){throw new Error('Google 回覆格式不正確，請確認部署時「誰可以存取」選了「所有人」')}
+  if(!j.ok)throw new Error(j.error==='key'?'金鑰不符，請重新產生程式碼並部署':j.error||'Google 回覆錯誤');
+  return j}
+
+/* --- 讀取 --- */
+function gcalLoadMonth(m,force){if(!gcalOn()||GC.loading[m]||(!force&&GC.months[m]))return;GC.loading[m]=true;
+  const dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+  gcalCall('list',null,{from:m+'-01',to:m+'-'+pad(dim)}).then(j=>{GC.months[m]=j.events||[];GC.err='';GC.calTitle=j.cal||''}).catch(e=>{GC.err=e.message;GC.months[m]=GC.months[m]||[]}).finally(()=>{delete GC.loading[m];if(R==='cal'||R==='dash')render()})}
+function gcalItems(from,to){const L=[];if(!gcalOn())return L;
+  for(let m=from.slice(0,7);m<=to.slice(0,7);m=shiftM(m,1)){gcalLoadMonth(m);
+    for(const e of GC.months[m]||[]){if(e.hl)continue;/* 本系統同步上去的課程，已用「課程」顯示 */
+      let d=e.date;const end=e.endDate||e.date;
+      while(d<=end){if(d>=from&&d<=to&&d.slice(0,7)===m)L.push({date:d,time:e.allDay?'':e.start,title:e.title,kind:'Google',color:'#4C6E9E',go:`gcalOpen('${d}')`});d=addDays(d,1)}}}
+  return L}
+function gcalOpen(d){window.open('https://calendar.google.com/calendar/r'+(/^\d{4}-\d{2}-\d{2}$/.test(d||'')?'/day/'+d.replace(/-0?/g,'/'):''),'_blank','noopener')}
+
+/* --- 寫入（課程同步） --- */
+function gcalTime(t){const m=String(t||'').match(/(\d{1,2}):(\d{2})(?:\s*[–\-~～]\s*(\d{1,2}):(\d{2}))?/);if(!m)return null;
+  const s=pad(+m[1])+':'+m[2];let e;if(m[3])e=pad(+m[3])+':'+m[4];else{const x=(+m[1])*60+(+m[2])+60;e=pad(Math.floor(x/60)%24)+':'+pad(x%60)}return{s,e}}
+function gcalCourseItems(from,to){return S.edu.courses.filter(c=>c.date>=from&&c.date<=to&&c.status!=='已取消'&&!calHolidays()[c.date]&&(c.topic||c.teacher)).map(c=>{const t=gcalTime(c.time);const host=hostOf(c);
+  return{hlid:c.id,date:c.date,start:t?t.s:'',end:t?t.e:'',title:'【課程】'+catTopic(c)+(c.teacher?'｜'+c.teacher:''),loc:c.venue||c.place||'',
+    desc:[c.teacher&&'講師：'+c.teacher,host&&'主持：'+host,c.venue&&'主場：'+c.venue,c.time&&'時間：'+c.time,'（由花蓮營運平台・教育訓練組同步，請在平台修改）'].filter(Boolean).join('\n')}})}
+async function gcalSync(from,to,quiet){if(!gcalOn()){if(!quiet)gcalSetup();return}
+  if(!can('edu')){if(!quiet)toast('只有教育訓練組可以同步課程');return}
+  GC.syncing=true;if(!quiet)toast('正在同步到 Google 行事曆…');
+  try{const j=await gcalCall('sync',{from,to,items:gcalCourseItems(from,to)});GC.last=new Date().toISOString();GC.err='';
+    for(let m=from.slice(0,7);m<=to.slice(0,7);m=shiftM(m,1))delete GC.months[m];
+    if(!quiet)toast(`已同步：新增 ${j.created}、更新 ${j.updated}、移除 ${j.deleted}`,3500)}
+  catch(e){GC.err=e.message;toast('同步失敗：'+e.message,4000)}
+  finally{GC.syncing=false;if(R==='edu'||R==='cal')render()}}
+function gcalSyncMonth(m){const dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate();return gcalSync(m+'-01',m+'-'+pad(dim))}
+function gcalSyncYear(y){return gcalSync(y+'-01-01',y+'-12-31')}
+/* 課表一有修改，3 秒後自動同步那個月 */
+const gq={ms:new Set(),t:0};
+function gcalQueue(ds){if(!gcalOn()||!ds||!can('edu'))return;gq.ms.add(ds.slice(0,7));clearTimeout(gq.t);
+  gq.t=setTimeout(async()=>{const ms=[...gq.ms].sort();gq.ms.clear();for(const m of ms){const dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate();await gcalSync(m+'-01',m+'-'+pad(dim),true)}},3000)}
+function gcalStatus(){if(!gcalOn())return'';return GC.syncing?'同步中…':GC.err?`<span class="warn-t">Google 同步失敗：${esc(GC.err)}</span>`:GC.last?'已同步到 Google 行事曆 '+new Date(GC.last).toLocaleTimeString('zh-TW',{hour12:false,hour:'2-digit',minute:'2-digit'}):'修改後會自動同步到 Google 行事曆'}
+
+/* --- 主管設定 --- */
+function gcalScript(key,name){return`/* 花蓮營運平台 ⇄ Google 行事曆「${name}」
+   這段程式在你自己的 Google 帳號執行，只會讀寫「${name}」這個行事曆。 */
+const CAL_NAME=${JSON.stringify(name)};
+const KEY=${JSON.stringify(key)};
+const TZ='${GCAL_TZ}';
+function cal_(){const c=CalendarApp.getCalendarsByName(CAL_NAME)[0];if(!c)throw new Error('找不到行事曆：'+CAL_NAME);return c}
+function out_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
+function d_(s,t){return new Date(s+'T'+(t||'00:00')+':00+08:00')}
+function f_(d,p){return Utilities.formatDate(d,TZ,p)}
+function doGet(e){try{const p=e.parameter;if(p.key!==KEY)return out_({ok:false,error:'key'});
+  const c=cal_();if(p.action==='ping')return out_({ok:true,cal:c.getName()});
+  const evs=c.getEvents(d_(p.from),new Date(d_(p.to).getTime()+864e5));
+  return out_({ok:true,cal:c.getName(),events:evs.map(ev=>{const ad=ev.isAllDayEvent();const s=ad?ev.getAllDayStartDate():ev.getStartTime();const en=ad?new Date(ev.getAllDayEndDate().getTime()-864e5):ev.getEndTime();
+    return{title:ev.getTitle(),date:f_(s,'yyyy-MM-dd'),endDate:f_(en,'yyyy-MM-dd'),start:ad?'':f_(s,'HH:mm'),end:ad?'':f_(en,'HH:mm'),allDay:ad,loc:ev.getLocation(),hl:ev.getTag('hlid')||''}})})}
+  catch(err){return out_({ok:false,error:String(err.message||err)})}}
+function doPost(e){const lock=LockService.getScriptLock();lock.waitLock(30000);try{const b=JSON.parse(e.postData.contents);if(b.key!==KEY)return out_({ok:false,error:'key'});
+  if(b.action!=='sync')return out_({ok:false,error:'unknown action'});
+  const c=cal_();const have={};
+  c.getEvents(d_(b.from),new Date(d_(b.to).getTime()+864e5)).forEach(ev=>{const id=ev.getTag('hlid');if(id){if(have[id])ev.deleteEvent();else have[id]=ev}});
+  let created=0,updated=0,deleted=0;const keep={};
+  (b.items||[]).forEach(it=>{keep[it.hlid]=1;let ev=have[it.hlid];const timed=!!it.start;
+    if(ev&&ev.isAllDayEvent()===timed){ev.deleteEvent();ev=null}
+    if(!ev){ev=timed?c.createEvent(it.title,d_(it.date,it.start),d_(it.date,it.end),{location:it.loc,description:it.desc}):c.createAllDayEvent(it.title,d_(it.date),{location:it.loc,description:it.desc});ev.setTag('hlid',it.hlid);created++;return}
+    let ch=false;
+    if(ev.getTitle()!==it.title){ev.setTitle(it.title);ch=true}
+    if(ev.getLocation()!==it.loc){ev.setLocation(it.loc);ch=true}
+    if(ev.getDescription()!==it.desc){ev.setDescription(it.desc);ch=true}
+    if(timed){const s=d_(it.date,it.start),en=d_(it.date,it.end);if(ev.getStartTime().getTime()!==s.getTime()||ev.getEndTime().getTime()!==en.getTime()){ev.setTime(s,en);ch=true}}
+    else if(f_(ev.getAllDayStartDate(),'yyyy-MM-dd')!==it.date){ev.setAllDayDate(d_(it.date));ch=true}
+    if(ch)updated++});
+  Object.keys(have).forEach(id=>{if(!keep[id]){have[id].deleteEvent();deleted++}});
+  return out_({ok:true,created,updated,deleted})}
+  catch(err){return out_({ok:false,error:String(err.message||err)})}finally{lock.releaseLock()}}
+`}
+function gcalSetup(){if(ROLE!=='boss'){toast('請單位主管到「設定」連結 Google 行事曆');return}
+  const g=gcfg();const key=g.key||Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('');
+  modal(`<h2>連結 Google 行事曆</h2>
+  <p class="mute" style="margin-top:0">只要做一次。要用擁有「${esc(g.calName)}」行事曆的 Google 帳號操作。</p>
+  <label class="f"><span>Google 行事曆名稱</span><input id="gcName" value="${esc(g.calName)}"></label>
+  <ol class="steps">
+  <li>按下面「複製程式碼」。</li>
+  <li>打開 <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com 新專案</a>，把裡面原本的字全部刪掉，貼上程式碼，按上方💾儲存。</li>
+  <li>右上角「部署」→「新增部署作業」→ 左邊齒輪選「網頁應用程式」。</li>
+  <li>「執行身分」選<b>我</b>，「誰可以存取」選<b>所有人</b>，按「部署」。</li>
+  <li>跳出授權時按「授權存取」→ 選你的帳號。若看到「Google 尚未驗證這個應用程式」，按「進階」→「前往（不安全）」→「允許」。這是你自己寫的程式，所以 Google 會這樣提醒。</li>
+  <li>複製「網頁應用程式網址」（https://script.google.com/macros/s/…/exec），貼到下面，按「測試並儲存」。</li>
+  </ol>
+  <div class="bar"><button class="btn gold" id="gcCopy">複製程式碼</button></div>
+  <label class="f"><span>網頁應用程式網址</span><input id="gcUrl" value="${esc(g.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+  <div class="acts">${gcalOn()?'<button class="btn danger-t" id="gcOff">取消連結</button><span class="sp"></span>':''}<button class="btn" data-x="c">取消</button><button class="btn p" id="gcSave">測試並儲存</button></div>`,m=>{
+    m.querySelector('[data-x=c]').onclick=closeModal;
+    m.querySelector('#gcCopy').onclick=()=>copy(gcalScript(key,$('#gcName').value.trim()||'公勝花蓮'));
+    const off=m.querySelector('#gcOff');if(off)off.onclick=()=>{Object.assign(gcfg(),{url:'',key:''});GC.months={};save();closeModal();render();toast('已取消連結')};
+    m.querySelector('#gcSave').onclick=async()=>{const url=$('#gcUrl').value.trim();const name=$('#gcName').value.trim()||'公勝花蓮';
+      if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){toast('網址要像 https://script.google.com/macros/s/…/exec');return}
+      const old={...gcfg()};Object.assign(gcfg(),{url,key,calName:name});
+      try{const j=await gcalCall('ping');GC.months={};GC.err='';save();closeModal();log('連結 Google 行事曆 '+j.cal);render();toast('已連結 Google 行事曆「'+j.cal+'」',3500)}
+      catch(e){Object.assign(gcfg(),old);toast(e.message,5000)}}})}
+function gcalSettingsCard(){if(ROLE!=='boss')return'';const g=gcfg();
+  return`<div class="card gold-b"><h3><span class="ttl">Google 行事曆</span></h3><p class="mute" style="margin-top:0">${gcalOn()?`已連結「${esc(g.calName)}」。行事曆頁會顯示 Google 上的行程，教育訓練組的課程會自動同步過去。`:`連結「${esc(g.calName)}」後，行事曆頁會顯示 Google 上的行程，教育訓練組排的課程也會自動同步到 Google。`}</p><div class="bar" style="margin:0"><button class="btn${gcalOn()?'':' gold'}" onclick="gcalSetup()">${gcalOn()?'重新設定':'連結 Google 行事曆'}</button>${gcalOn()&&can('edu')?`<button class="btn" onclick="gcalSyncYear('${ym().slice(0,4)}')">同步今年全部課程</button><button class="btn" onclick="gcalSyncYear('${+ym().slice(0,4)+1}')">同步明年全部課程</button>`:''}</div></div>`}

@@ -1,6 +1,6 @@
 /* 花蓮業務中心 AI 營運管理系統 — 共用核心（工具、資料、檔案產生） */
 "use strict";
-const VER='2.5.0', KEY='hl_mgmt_v1';
+const VER='2.6.0', KEY='hl_mgmt_v1';
 
 /* ---------- 小工具 ---------- */
 const $=s=>document.querySelector(s);
@@ -143,7 +143,7 @@ function blank(){return{
   info:{posts:[],banned:[],alts:{},cats:[]},
   event:{events:[]},
   templates:{},
-  settings:{lastBackup:'',gsheet:{url:'',sheet:''}}
+  settings:{lastBackup:'',gsheet:{url:'',sheet:''},gcal:{url:'',key:'',calName:'公勝花蓮'}}
 }}
 const OLD_DEFAULT_BANNED=['保證','穩賺','穩賺不賠','保本','零風險','最高','第一','免費','高報酬','無風險','定存','儲蓄險','翻倍'];
 function migrate(o){
@@ -151,7 +151,7 @@ function migrate(o){
   for(const k of ['edu','biz','org','fin','info','event','settings','team'])S[k]=Object.assign(B[k],S[k]||{});
   for(const k of GK)if(!S.team.groups[k])S.team.groups[k]={chair:'',vice:'',hash:''};
   S.edu.draw=Object.assign(B.edu.draw,S.edu.draw);S.edu.duty=Object.assign(B.edu.duty,S.edu.duty);S.edu.plan=Object.assign(B.edu.plan,S.edu.plan);S.edu.cal=Object.assign(B.edu.cal,S.edu.cal||{});
-  S.settings.gsheet=Object.assign({url:'',sheet:''},S.settings.gsheet||{});
+  S.settings.gsheet=Object.assign({url:'',sheet:''},S.settings.gsheet||{});S.settings.gcal=Object.assign({url:'',key:'',calName:'公勝花蓮'},S.settings.gcal||{});
   if(!S.ver||S.ver<2){
     // v1 → v2：禁用詞預設清單是 v1 自行放入的，依規格清空（使用者自己加的詞保留）
     S.info.banned=(S.info.banned||[]).filter(w=>!OLD_DEFAULT_BANNED.includes(w));

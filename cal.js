@@ -52,12 +52,12 @@ function calEdit(el,soft){const id=el.dataset.id,f=el.dataset.f;let v=el.value.t
   if(!c){if(!String(id).startsWith('new:')||!v)return;const ds=id.slice(4);c={id:uid(),date:ds,time:'',topic:'',teacher:'',status:'正常',ord:dayCourses(ds).length};S.edu.courses.push(c);
     document.querySelectorAll(`[data-id="${id}"]`).forEach(x=>x.dataset.id=c.id)}
   c[f]=v;if(f==='time'&&!c.hoursManual){c.hours=hoursFromTime(v)||c.hours||''}
-  if(!soft&&!filledC(c)&&!c.time&&!c.place){S.edu.courses=S.edu.courses.filter(x=>x!==c);save();render();return}
-  save();if(!soft&&String(id).startsWith('new:'))render()}
+  if(!soft&&!filledC(c)&&!c.time&&!c.place){S.edu.courses=S.edu.courses.filter(x=>x!==c);save();gcalQueue(c.date);render();return}
+  save();gcalQueue(c.date);if(!soft&&String(id).startsWith('new:'))render()}
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('.calt')&&e.target.dataset.f)calEdit(e.target,true)});
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('.calt')&&e.target.dataset.f)calEdit(e.target,false)});
 function calAdd(ds){const n=dayCourses(ds);if(!n.length){S.edu.courses.push({id:uid(),date:ds,time:'09:00–10:00',hours:1,topic:'',status:'正常',ord:0})}S.edu.courses.push({id:uid(),date:ds,time:'',topic:'',status:'正常',ord:dayCourses(ds).length});save();render()}
-function calRm(id){confirmBox('刪除這堂課？',()=>{const c=calFind(id);if(c&&c.planKey)S.edu.plan.deleted=[...(S.edu.plan.deleted||[]),c.planKey];S.edu.courses=S.edu.courses.filter(x=>x.id!==id);log('刪除課程')})}
+function calRm(id){confirmBox('刪除這堂課？',()=>{const c=calFind(id);if(c&&c.planKey)S.edu.plan.deleted=[...(S.edu.plan.deleted||[]),c.planKey];S.edu.courses=S.edu.courses.filter(x=>x.id!==id);log('刪除課程');if(c)gcalQueue(c.date)})}
 function calAddDay(m){const k=$('#calFree').value;if(!k)return;const c=calCfg();c.extra[m]=[...(c.extra[m]||[]),k];log('加開課程日 '+m+'-'+k.slice(3));save();render();toast('已加入 '+k.replace('-','/'))}
 function calRmDay(m,k){const c=calCfg();c.extra[m]=(c.extra[m]||[]).filter(x=>x!==k);save();render()}
 
