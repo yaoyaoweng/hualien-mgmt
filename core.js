@@ -1,6 +1,6 @@
 /* 花蓮業務中心 AI 營運管理系統 — 共用核心（工具、資料、檔案產生） */
 "use strict";
-const VER='2.16.0', KEY='hl_mgmt_v1';
+const VER='2.16.1', KEY='hl_mgmt_v1';
 
 /* ---------- 小工具 ---------- */
 const $=s=>document.querySelector(s);
@@ -140,7 +140,7 @@ function blank(){return{
   biz:{months:{},lottery:[],eipLog:[]},
   org:{recruits:[],plans:[],claims:[]},
   fin:{entries:[],opening:{'公基金':'','營運基金':'','教育訓練費用':''},cats:{'收入':[],'支出':[]},checks:{},bdays:[],bdayDates:{},bdayDone:{}},
-  info:{posts:[],banned:[],alts:{},cats:[],mobile:{target:'',months:{}},emi:[]},
+  info:{posts:[],banned:[],alts:{},cats:[],mobile:{target:'',months:{}},maudit:{}},
   event:{events:[]},
   templates:{},
   settings:{lastBackup:'',gsheet:{url:'',sheet:''},gcal:{url:'',key:'',calName:'公勝花蓮'}}

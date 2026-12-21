@@ -75,7 +75,7 @@ function shell(inner){
   const me=CLOUD?(ME.display_name||ME.email):roleName(ROLE);
   const rl=GROUPS[ROLE]?GUI[ROLE].short+(CLOUD?'負責人':''):(ROLE_LABEL[ROLE]||'');
   const ini=(CLOUD?(ME.display_name||ME.email||'?'):(ROLE==='boss'?(S.team.bossName||'主'):GROUPS[ROLE]?GROUPS[ROLE].name:'訪')).trim().slice(0,1).toUpperCase();
-  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0)+(typeof rmDue==='function'&&rmDue()?1:0)+(typeof bdayAlert==='function'&&bdayAlert()?1:0);
+  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0)+(typeof rmDue==='function'&&rmDue()?1:0)+(typeof bdayAlert==='function'&&bdayAlert()?1:0)+(typeof maPending==='function'?maPending().length:0);
   const bn=[['dash','home','首頁'],['groups','grid','組別'],['cal','calendar','行事曆'],['event','clipboard','報名'],['me','person','我的']];
   return`<div class="app"><aside class="side">
    <div class="brand"><span class="logo">H</span><div><b>花蓮業務中心</b><small>TEAM WORKSPACE</small></div></div>
@@ -159,6 +159,7 @@ function vDash(){
   if(typeof athenaAuditNote==='function')o+=athenaAuditNote();
   if(typeof wkNote==='function')o+=wkNote();
   if(typeof bdayNote==='function')o+=bdayNote();
+  if(typeof maNote==='function')o+=maNote();
   if(typeof rmCard==='function')o+=rmCard();
   if(ROLE==='boss'&&!CLOUD&&days>14)o+=`<div class="note warn b12">${I('alert',16)} ${days>900?'還沒有備份過':'已經 '+days+' 天沒備份'}，換手機或清除瀏覽器會讓資料消失。<a href="#settings">前往備份</a></div>`;
   // 今日行程
@@ -232,7 +233,7 @@ function vCal(){const m=TAB.calM||ym();const t=today();const dim=new Date(+m.sli
   return h}
 function groupCard(k,span){const t=today(),m=ym();const p=persona(k);const lead=ROLE==='boss'||!!GROUPS[ROLE];
   const ts=S.tasks.filter(x=>x.group===k&&x.status!=='完成');const od=ts.filter(x=>x.due&&x.due<t).length;
-  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'FB 粉專發文、行動投保率、EMI 問題回報',fin:'公基金、營運基金、教育訓練費用三本帳、活動記帳、同仁生日'}[k];
+  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'FB 粉專發文、行動投保率、社群媒體查核表',fin:'公基金、營運基金、教育訓練費用三本帳、活動記帳、同仁生日'}[k];
   let foot='';
   if(k==='edu'){const nx=S.edu.courses.filter(c=>c.date>=t&&c.status!=='已取消').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];foot=nx?`下一堂 ${fmtShort(nx.date)} ${nx.topic}`:'尚未排下一堂課'}
   if(k==='org'){const pl=S.event.events.filter(e=>['org','biz'].includes(e.g)&&['規劃中','待主管核准'].includes(e.st)).length;foot=`本月報聘 ${orgRecs('hire',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場${pl?`・企劃待處理 ${pl}`:''}`}
@@ -315,7 +316,7 @@ function moduleStat(k){const t=today(),m=ym();switch(k){
   case'biz':{const b=S.biz.months[m];return`本月榮耀榜 ${b&&(b.strong||[]).some(x=>x.dept)?'已填':'未填'}`}
   case'org':return`本月報聘 ${orgRecs('hire',m).length} 人・新秀財補 ${orgRecs('rookie',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場`;
   case'fin':return seeFin()?`本月收支 ${S.fin.entries.filter(e=>e.date.startsWith(m)).length} 筆`:'財務資料僅限財務組與主管';
-  case'info':{const s=typeof mobSum==='function'?mobSum(m):null;const eo=(S.info.emi||[]).filter(x=>x.st!=='已解決').length;return`本月貼文 ${S.info.posts.filter(p=>p.date.startsWith(m)).length} 則・已發 ${S.info.posts.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length}${s&&s.p!=null?`・行動投保 ${s.p}%`:''}${eo?`・EMI 待解決 ${eo}`:''}`}}return''}
+  case'info':{const s=typeof mobSum==='function'?mobSum(m):null;const eo=typeof maPending==='function'?maPending().length:0;return`本月貼文 ${S.info.posts.filter(p=>p.date.startsWith(m)).length} 則・已發 ${S.info.posts.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length}${s&&s.p!=null?`・行動投保 ${s.p}%`:''}${eo?`・查核表待確認`:''}`}}return''}
 function editTask(id){const x=id?S.tasks.find(a=>a.id===id):{};form(id?'編輯任務':'交辦任務',[
   {k:'title',label:'任務內容',req:1},{k:'group',label:'交辦組別',type:'select',opts:GK.map(k=>[k,GROUPS[k].name+'（'+pName(k)+'）']),half:1},{k:'owner',label:'負責人',half:1},
   {k:'due',label:'期限',type:'date',half:1},{k:'pri',label:'優先',type:'select',opts:['一般','急'],half:1},{k:'status',label:'狀態',type:'select',opts:['待辦','進行中','待核','完成','退回']},{k:'note',label:'說明',type:'textarea'}],x,o=>{
@@ -542,9 +543,9 @@ function finPrint(){const f=FUNDS.includes(TAB.fund)?TAB.fund:'公基金',y=TAB.
 
 /* ========== 資訊推動組 ========== */
 function vInfo(){
-  const ed=can('info');let h=personaHead('info')+lockNote('info')+tabs('info',[['posts','FB 粉專發文'],['mobile','行動投保率'],['emi','EMI 問題回報'],['check','禁用詞檢查']],'posts');const tab=TAB.info||'posts';
+  const ed=can('info');let h=personaHead('info')+lockNote('info')+tabs('info',[['posts','FB 粉專發文'],['mobile','行動投保率'],['maudit','媒體查核表'],['check','禁用詞檢查']],'posts');const tab=TAB.info||'posts';
   if(tab==='mobile')h+=mobView(ed);
-  if(tab==='emi')h+=emiView(ed);
+  if(tab==='maudit')h+=maView(ed);
   if(tab==='posts'){
     const m=TAB.infoM||ym();const t=today();const list=S.info.posts.filter(p=>p.date.startsWith(m)).sort((a,b)=>a.date.localeCompare(b.date));const done=list.filter(p=>p.status==='已發文').length;
     h+=`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">Facebook 粉專：${S.info.fbUrl?`<a href="${esc(S.info.fbUrl)}" target="_blank" rel="noopener">${esc(S.info.fbUrl.replace(/^https?:\/\/(www\.)?/,''))}</a>`:'<b>還沒設定粉專網址</b>'}。按貼文旁的「複製並開啟粉專」，文案會先複製好，貼上就能發文；發完記得按「已發文」。</span>${ed?`<button class="btn sm" onclick="fbSet()">設定粉專網址</button>`:''}</div>`;
