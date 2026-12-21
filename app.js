@@ -182,7 +182,7 @@ function vDash(){
   qa.push(['chart','榮耀榜',"TAB.biz='honor';go('biz')",'biz']);
   if(can('info')||ROLE==='boss')qa.push(['megaphone','發文排程',"go('info')",'info']);
   if(can('fin'))qa.push(['wallet','記一筆',"go('fin');setTimeout(()=>editEntry(),0)",'fin']);
-  if(can('org'))qa.push(['users','新增增員',"go('org');setTimeout(()=>editRecruit(),0)",'org']);
+  if(can('org'))qa.push(['users','新增報聘',"go('org');setTimeout(()=>orgEdit('hire'),0)",'org']);
   if(!lead)qa.push(['book','本月課表',"go('edu')",'edu'],['clipboard','活動報名',"go('event')",'org'],['calendar','行事曆',"go('cal')",'athena']);
   o+=`<div class="c b7"><div class="ch">常用功能</div><div class="qgrid">${qa.slice(0,6).map(([i,tx,f,s])=>`<button class="qb" onclick="${f}"><span class="qi" style="background:${SLOT[s].light};color:${SLOT[s].color}">${I(i,18)}</span>${tx}</button>`).join('')}</div></div>`;
   // 組別工作空間
@@ -232,7 +232,7 @@ function groupCard(k,span){const t=today(),m=ym();const p=persona(k);const lead=
   const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'一三五發文排程、文案、禁用詞檢查',fin:'公積金、營運基金收支帳、月報年報、收費對帳'}[k];
   let foot='';
   if(k==='edu'){const nx=S.edu.courses.filter(c=>c.date>=t&&c.status!=='已取消').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];foot=nx?`下一堂 ${fmtShort(nx.date)} ${nx.topic}`:'尚未排下一堂課'}
-  if(k==='org'){const pl=S.event.events.filter(e=>['org','biz'].includes(e.g)&&['規劃中','待主管核准'].includes(e.st)).length;foot=`增員追蹤 ${S.org.recruits.length} 人${pl?`・企劃待處理 ${pl}`:''}`}
+  if(k==='org'){const pl=S.event.events.filter(e=>['org','biz'].includes(e.g)&&['規劃中','待主管核准'].includes(e.st)).length;foot=`本月報聘 ${orgRecs('hire',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場${pl?`・企劃待處理 ${pl}`:''}`}
   if(k==='info'){const ws=weekStart(t),we=addDays(ws,6);const wp=S.info.posts.filter(x=>x.date>=ws&&x.date<=we&&x.status!=='取消');foot=`本週發文 ${wp.filter(x=>x.status==='已發文').length} / ${wp.length}`}
   const badge=lead&&ts.length?`${ts.length} 件待辦`:'';
   if(k==='biz'){const b=S.biz.months[m]||{};foot=b.st?(b.st==='已公布'?'本月榮耀榜已公布':'榮耀榜'+b.st):'本月榮耀榜尚未公布'}
@@ -309,7 +309,7 @@ async function loadAudit(){const box=$('#auditBox');if(!box)return;try{const row
 function moduleStat(k){const t=today(),m=ym();switch(k){
   case'edu':return`本月課程 ${S.edu.courses.filter(c=>c.date.startsWith(m)).length} 堂・抽籤 ${S.edu.draw.rows.length} 格`;
   case'biz':{const b=S.biz.months[m];return`本月榮耀榜 ${b&&(b.strong||[]).some(x=>x.dept)?'已填':'未填'}`}
-  case'org':return`增員追蹤 ${S.org.recruits.length} 人・本月到職 ${S.org.recruits.filter(r=>r.stage==='到職'&&(r.date||'').startsWith(m)).length}`;
+  case'org':return`本月報聘 ${orgRecs('hire',m).length} 人・新秀財補 ${orgRecs('rookie',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場`;
   case'fin':return seeFin()?`本月收支 ${S.fin.entries.filter(e=>e.date.startsWith(m)).length} 筆`:'財務資料僅限財務組與主管';
   case'info':return`本月貼文 ${S.info.posts.filter(p=>p.date.startsWith(m)).length} 則・已發 ${S.info.posts.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length}`;}return''}
 function editTask(id){const x=id?S.tasks.find(a=>a.id===id):{};form(id?'編輯任務':'交辦任務',[
@@ -472,20 +472,36 @@ function printAwards(m){const b=S.biz.months[m]||{};const kg=b.kings||{};const r
 function doLottery(){TAB.lt=$('#lt').value;TAB.lp=$('#lp').value;TAB.ln=+$('#ln').value||1;let pool=splitLines(TAB.lt);if(!pool.length)pool=S.roster.map(p=>p.name);if($('#lr').checked){const won=new Set(S.biz.lottery.flatMap(l=>l.names));pool=pool.filter(n=>!won.has(n))}if(!pool.length){toast('名單是空的');return}const n=Math.min(TAB.ln,pool.length);const res=$('#lres');let k=0;const iv=setInterval(()=>{res.innerHTML=`<div class="winner">${esc(pool[Math.floor(Math.random()*pool.length)])}</div>`;if(++k>18){clearInterval(iv);const win=[];const p=pool.slice();for(let i=0;i<n;i++)win.push(p.splice(Math.floor(Math.random()*p.length),1)[0]);S.biz.lottery.push({id:uid(),t:new Date().toISOString(),prize:TAB.lp||'獎項',names:win});save();res.innerHTML=`<div class="winner">${win.map(esc).join('、')}</div><div class="mute center">${esc(TAB.lp||'')}</div>`;setTimeout(render,2500)}},70)}
 
 /* ========== 組織發展組 ========== */
-const STAGES=['名單','約訪','說明會','甄選','報聘','到職','暫停'];
 function vOrg(){
-  const ed=can('org');let h=personaHead('org')+lockNote('org')+tabs('org',[['recruit','增員追蹤'],['claims','請款單'],['events','活動（與業推共用）']],'recruit');const tab=TAB.org||'recruit';
-  if(tab==='recruit'){
-    const f=TAB.orgS||'';const list=S.org.recruits.filter(r=>!f||r.stage===f).sort((a,b)=>STAGES.indexOf(b.stage)-STAGES.indexOf(a.stage));
-    h+=`<div class="kgrid stages">${STAGES.map(s=>`<div class="kpi${s==='到職'?' g':''}${f===s?' sel':''}" onclick="TAB.orgS=TAB.orgS==='${s}'?'':'${s}';render()"><div class="l">${s}</div><div class="v">${S.org.recruits.filter(r=>r.stage===s).length}</div></div>`).join('')}</div>`;
-    h+=`<div class="bar">${ed?`<button class="btn p" onclick="editRecruit()">${I('plus',15)}新增增員對象</button>`:''}${f?`<span class="tag">篩選：${f} <a href="#" onclick="TAB.orgS='';render();return false">✕</a></span>`:''}<span class="sp"></span><button class="btn sm" onclick="csv('增員追蹤.csv',['姓名','推薦人','階段','日期','備註'],S.org.recruits.map(r=>[r.name,r.ref,r.stage,r.date,r.note]))">匯出 Excel</button></div>`;
-    h+=table(['姓名','推薦人','階段','最近日期','備註',''],list.map(r=>[`<b>${esc(r.name)}</b>`,esc(r.ref||''),`<span class="tag${r.stage==='到職'?' ok':r.stage==='暫停'?' w':''}">${r.stage}</span>`,r.date?fmtD(r.date):'',esc(r.note||''),ed?`<button class="btn sm" onclick="editRecruit('${r.id}')">編輯</button>${STAGES.indexOf(r.stage)<5?` <button class="btn sm teal" onclick="nextStage('${r.id}')">→ ${STAGES[STAGES.indexOf(r.stage)+1]}</button>`:''}`:'']),'還沒有增員對象');
-  }
+  const ed=can('org');let h=personaHead('org')+lockNote('org')+tabs('org',[['recruit','每月追蹤'],['claims','請款單'],['events','活動（與業推共用）']],'recruit');const tab=TAB.org||'recruit';
+  if(tab==='recruit')h+=orgMonthView(ed);
   if(tab==='events')h+=eventList('org');
   if(tab==='claims')h+=clmView(ed);
   return h}
-function editRecruit(id){const r=id?S.org.recruits.find(x=>x.id===id):{stage:'名單',date:today()};form(id?'編輯':'新增增員對象',[{k:'name',label:'姓名',req:1,half:1},{k:'ref',label:'推薦人',half:1},{k:'stage',label:'階段',type:'select',opts:STAGES,half:1},{k:'date',label:'日期',type:'date',half:1},{k:'note',label:'備註',type:'textarea'}],r,o=>{if(id)Object.assign(r,o);else S.org.recruits.push({id:uid(),...o});log((id?'修改':'新增')+'增員：'+o.name)},id?`<button class="btn danger-t" onclick="closeModal();delItem(S.org.recruits,'${id}')">刪除</button>`:'')}
-function nextStage(id){const r=S.org.recruits.find(x=>x.id===id);r.stage=STAGES[STAGES.indexOf(r.stage)+1];r.date=today();log(r.name+' → '+r.stage);save();render()}
+/* 組發每月追蹤：新報聘、新秀財補、軟性活動／OPP 說明會／客說會場次（沿用 org.recruit 紀錄，以 t 區分） */
+const ORG_T={hire:'新報聘',rookie:'新秀財補',soft:'軟性活動',opp:'OPP 說明會',cs:'客說會'};
+const ORG_SESS=['soft','opp','cs'];
+function orgRecs(t,m){return S.org.recruits.filter(r=>r.t===t&&(!m||(r.date||'').startsWith(m)))}
+function orgMonthView(ed){const m=TAB.orgM||ym();const y=m.slice(0,4);
+  const cnt=t=>orgRecs(t,m).length;
+  let h=`<div class="bar"><button class="btn sm" aria-label="上個月" onclick="TAB.orgM=shiftM('${m}',-1);render()">${I('left',16)}</button><input type="month" value="${m}" onchange="TAB.orgM=this.value;render()"><button class="btn sm" aria-label="下個月" onclick="TAB.orgM=shiftM('${m}',1);render()">${I('right',16)}</button><span class="sp"></span><button class="btn sm" onclick="orgYearCsv('${y}')">匯出 ${y} 年 Excel</button></div>`;
+  h+=`<div class="kgrid" style="grid-template-columns:repeat(5,minmax(0,1fr))">${[['hire','人'],['rookie','人'],['soft','場'],['opp','場'],['cs','場']].map(([t,u],i)=>`<div class="kpi${i<2?' g':''}"><div class="l">${ORG_T[t]}</div><div class="v">${cnt(t)}<small style="font-size:14px;font-weight:500"> ${u}</small></div></div>`).join('')}</div>`;
+  const ppl=(t)=>{const L=orgRecs(t,m).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    return`<div class="card"><h3><span class="ttl">${ORG_T[t]}${t==='hire'?'人員':'參與人員'}</span><span class="sp"></span>${ed?`<button class="btn sm p" onclick="orgEdit('${t}')">${I('plus',14)}新增</button>`:''}</h3>`+
+    table(['姓名','單位',t==='hire'?'推薦人':'備註','日期',''],L.map(r=>[`<b>${esc(r.name||'')}</b>`,esc(r.unit||''),esc(t==='hire'?(r.ref||''):(r.memo||'')),fmtD(r.date),ed?`<button class="btn sm" onclick="orgEdit('${t}','${r.id}')">編輯</button>`:'']),'這個月還沒有')+`</div>`};
+  h+=`<div class="grid g2" style="margin-top:14px">${ppl('hire')}${ppl('rookie')}</div>`;
+  const ss=S.org.recruits.filter(r=>ORG_SESS.includes(r.t)&&(r.date||'').startsWith(m)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  h+=`<div class="card" style="margin-top:14px"><h3><span class="ttl">活動場次</span><span class="sp"></span>${ed?ORG_SESS.map(t=>`<button class="btn sm" onclick="orgEdit('${t}')">${I('plus',14)}${ORG_T[t]}</button>`).join(' '):''}</h3>`+
+    table(['日期','類型','主題／地點','人數',''],ss.map(r=>[fmtD(r.date),`<span class="tag">${ORG_T[r.t]}</span>`,esc(r.name||''),r.count?esc(r.count)+' 人':'',ed?`<button class="btn sm" onclick="orgEdit('${r.t}','${r.id}')">編輯</button>`:'']),'這個月還沒有活動')+`</div>`;
+  const ms=Array.from({length:12},(_,i)=>`${y}-${pad(i+1)}`);const keys=Object.keys(ORG_T);
+  h+=`<div class="card" style="margin-top:14px"><h3><span class="ttl">${y} 年累計</span></h3><div class="tw"><table class="calt"><thead><tr><th>月份</th>${keys.map(k=>`<th style="text-align:right">${ORG_T[k]}</th>`).join('')}</tr></thead><tbody>${ms.map(mm=>`<tr${mm===m?' style="background:#F3F6F1"':''}><td><a href="#" onclick="TAB.orgM='${mm}';render();return false">${+mm.slice(5)} 月</a></td>${keys.map(k=>`<td style="text-align:right">${orgRecs(k,mm).length||'<span class="mute">—</span>'}</td>`).join('')}</tr>`).join('')}<tr><td><b>合計</b></td>${keys.map(k=>`<td style="text-align:right"><b>${orgRecs(k,y).length}</b></td>`).join('')}</tr></tbody></table></div></div>`;
+  return h}
+function orgEdit(t,id){const r=id?S.org.recruits.find(x=>x.id===id):{t,date:(TAB.orgM||ym())===ym()?today():(TAB.orgM)+'-01'};const sess=ORG_SESS.includes(t);
+  const F=sess?[{k:'t',label:'類型',type:'select',opts:ORG_SESS.map(k=>[k,ORG_T[k]]),half:1},{k:'date',label:'日期',type:'date',req:1,half:1},{k:'name',label:'主題／地點'},{k:'count',label:'人數（選填）',type:'number',half:1}]
+    :[{k:'name',label:'姓名',req:1,half:1,list:S.roster.map(p=>p.name)},{k:'unit',label:'單位／事業部',half:1},{k:'date',label:t==='hire'?'報聘日期':'日期',type:'date',req:1,half:1},t==='hire'?{k:'ref',label:'推薦人',half:1}:{k:'memo',label:'備註',half:1}];
+  form((id?'編輯':'新增')+ORG_T[t],F,r,o=>{if(!sess&&!o.unit){const p=S.roster.find(x=>x.name===o.name);if(p)o.unit=p.dept||''}if(id)Object.assign(r,o);else S.org.recruits.push({id:uid(),t,...o});log((id?'修改':'新增')+ORG_T[o.t||t]+'：'+(o.name||o.date))},id?`<button class="btn danger-t" onclick="closeModal();delItem(S.org.recruits,'${id}')">刪除</button>`:'')}
+function orgYearCsv(y){const keys=Object.keys(ORG_T);const rows=S.org.recruits.filter(r=>r.t&&(r.date||'').startsWith(y)).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(r=>[r.date,ORG_T[r.t],r.name||'',r.unit||'',r.ref||r.memo||'',r.count||'']);
+  csv(`組發每月追蹤_${y}.csv`,['日期','類型','姓名／主題','單位','推薦人／備註','人數'],rows)}
 
 /* ========== 總務財務組 ========== */
 const FUNDS=['公積金','營運基金'];
