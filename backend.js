@@ -32,7 +32,7 @@ const SINGLE=[
   {kind:'edu.cfg',id:'cal',pick:S=>S.edu.cal||{},put:(S,d)=>{S.edu.cal=Object.assign(S.edu.cal||{},d)},grp:'edu'},
   {kind:'edu.cfg',id:'cert',pick:S=>S.edu.cert||{},put:(S,d)=>{S.edu.cert=Object.assign(S.edu.cert||{},d)},grp:'edu'},
   {kind:'edu.cfg',id:'plan',pick:S=>S.edu.plan,put:(S,d)=>Object.assign(S.edu.plan,d),grp:'edu'},
-  {kind:'fin.cfg',id:'main',pick:S=>({opening:S.fin.opening,cats:S.fin.cats,checks:S.fin.checks||{}}),put:(S,d)=>Object.assign(S.fin,d),grp:'fin'},
+  {kind:'fin.cfg',id:'main',pick:S=>({opening:S.fin.opening,cats:S.fin.cats,checks:S.fin.checks||{},bdays:S.fin.bdays||[],bdayDates:S.fin.bdayDates||{},bdayDone:S.fin.bdayDone||{}}),put:(S,d)=>Object.assign(S.fin,d),grp:'fin'},
   {kind:'info.cfg',id:'main',pick:S=>({banned:S.info.banned,alts:S.info.alts,cats:S.info.cats}),put:(S,d)=>Object.assign(S.info,d),grp:'info'},
   {kind:'center.cfg',id:'main',pick:S=>({gsheet:S.settings.gsheet,gcal:S.settings.gcal}),put:(S,d)=>{if(d.gsheet)S.settings.gsheet=d.gsheet;if(d.gcal)S.settings.gcal=d.gcal},grp:null},
 ];
