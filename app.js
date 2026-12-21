@@ -231,7 +231,7 @@ function vCal(){const m=TAB.calM||ym();const t=today();const dim=new Date(+m.sli
   return h}
 function groupCard(k,span){const t=today(),m=ym();const p=persona(k);const lead=ROLE==='boss'||!!GROUPS[ROLE];
   const ts=S.tasks.filter(x=>x.group===k&&x.status!=='完成');const od=ts.filter(x=>x.due&&x.due<t).length;
-  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'一三五發文排程、文案、禁用詞檢查',fin:'公基金、營運基金、課程結餘款三本帳、活動記帳、同仁生日'}[k];
+  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'一三五發文排程、文案、禁用詞檢查',fin:'公基金、營運基金、教育訓練費用三本帳、活動記帳、同仁生日'}[k];
   let foot='';
   if(k==='edu'){const nx=S.edu.courses.filter(c=>c.date>=t&&c.status!=='已取消').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];foot=nx?`下一堂 ${fmtShort(nx.date)} ${nx.topic}`:'尚未排下一堂課'}
   if(k==='org'){const pl=S.event.events.filter(e=>['org','biz'].includes(e.g)&&['規劃中','待主管核准'].includes(e.st)).length;foot=`本月報聘 ${orgRecs('hire',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場${pl?`・企劃待處理 ${pl}`:''}`}
@@ -507,8 +507,8 @@ function orgYearCsv(y){const keys=Object.keys(ORG_T);const rows=S.org.recruits.f
   csv(`組發每月追蹤_${y}.csv`,['日期','類型','姓名／主題','單位','推薦人／備註','人數'],rows)}
 
 /* ========== 總務財務組 ========== */
-const FUNDS=['公基金','營運基金','課程結餘款'];
-const FUND_SUB={'公基金':'事業部＆業務人員公基金','營運基金':'單位日常支出基金','課程結餘款':'單位課程結餘款（訓練費用）'};
+const FUNDS=['公基金','營運基金','教育訓練費用'];
+const FUND_SUB={'公基金':'事業部＆業務人員公基金','營運基金':'單位日常支出基金','教育訓練費用':'教育訓練課程收支（報名費、講師禮、茶點）'};
 function vFin(){
   const map={ledger:FUNDS.includes(TAB.fund)?TAB.fund:'公基金',year:'公基金',acts:'公基金',fee:'events'};if(map[TAB.finSec])TAB.finSec=map[TAB.finSec];
   if(!seeFin())TAB.finSec='minutes';const sec=TAB.finSec||'公基金';

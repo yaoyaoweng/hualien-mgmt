@@ -48,10 +48,10 @@ function finBookFee(id){const e=S.event.events.find(x=>x.id===id);if(!e)return;c
 
 /* ---- 三本帳：舊名稱「公積金」改為「公基金」 ---- */
 function finNorm(){if(!(ROLE==='boss'||ROLE==='fin'))return;let ch=false;
-  for(const e of S.fin.entries)if(e.fund==='公積金'){e.fund='公基金';ch=true}
-  const o=S.fin.opening||{};if('公積金' in o){if(o['公基金']==null||o['公基金']==='')o['公基金']=o['公積金'];delete o['公積金'];ch=true}
+  const REN={'公積金':'公基金','課程結餘款':'教育訓練費用'};for(const e of S.fin.entries)if(REN[e.fund]){e.fund=REN[e.fund];ch=true}
+  const o=S.fin.opening||{};for(const[a,b]of Object.entries(REN))if(a in o){if(o[b]==null||o[b]==='')o[b]=o[a];delete o[a];ch=true}
   for(const f of FUNDS)if(!(f in o)){o[f]='';ch=true}S.fin.opening=o;
-  const c=S.fin.checks||{};for(const k of Object.keys(c))if(k.startsWith('公積金|')){c['公基金|'+k.slice(4)]=c[k];delete c[k];ch=true}
+  const c=S.fin.checks||{};for(const k of Object.keys(c)){const[a,m]=k.split('|');if(REN[a]){c[REN[a]+'|'+m]=c[k];delete c[k];ch=true}}
   if(ch&&can('fin'))save()}
 function finItems(){const s=new Set([...S.fin.cats['收入'],...S.fin.cats['支出']]);S.fin.entries.forEach(e=>e.cat&&s.add(e.cat));return[...s]}
 
@@ -90,7 +90,7 @@ function finActsView(){const y=String(TAB.finY||today().slice(0,4));const fsel=T
 function finActsCsv(){const y=String(TAB.finY||today().slice(0,4));csv(`活動統計_${y}.csv`,['日期','帳別','項目','收支','備註','金額'],S.fin.entries.filter(e=>(e.date||'').startsWith(y)).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.date.localeCompare(b.date)).map(e=>[e.date,e.fund,e.cat||'',e.type,e.note||'',+e.amount||0]))}
 
 /* ---- 匯入 Excel 帳本（財務支出檔：每個工作表一本帳，欄位 日期／項目／收入／支出／餘額／備註） ---- */
-function finFundOf(title){title=String(title||'');if(/公基金|公積金/.test(title))return'公基金';if(/營運|日常/.test(title))return'營運基金';if(/訓練|課程/.test(title))return'課程結餘款';return''}
+function finFundOf(title){title=String(title||'');if(/公基金|公積金/.test(title))return'公基金';if(/營運|日常/.test(title))return'營運基金';if(/訓練|課程/.test(title))return'教育訓練費用';return''}
 function finImport(){const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
   if(!window.JSZip&&typeof coLib==='function')await coLib();if(!window.JSZip){toast('載入失敗，請連上網路後再試');return}
   try{const res=await finReadXlsx(await f.arrayBuffer());finImportPreview(res)}catch(e){console.warn(e);toast('讀不到這個檔案：'+e.message)}};inp.click()}

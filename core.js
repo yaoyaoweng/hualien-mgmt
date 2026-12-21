@@ -1,6 +1,6 @@
 /* 花蓮業務中心 AI 營運管理系統 — 共用核心（工具、資料、檔案產生） */
 "use strict";
-const VER='2.15.1', KEY='hl_mgmt_v1';
+const VER='2.15.2', KEY='hl_mgmt_v1';
 
 /* ---------- 小工具 ---------- */
 const $=s=>document.querySelector(s);
@@ -139,7 +139,7 @@ function blank(){return{
   edu:{courses:[],draw:{year:new Date().getFullYear(),hostWd:1,recWd:1,gap:6,rows:[]},duty:{members:[],rows:[],wd:1,year:new Date().getFullYear()},plan:{rules:[],exclude:[],deleted:[]},minutes:[],cal:{hosts:[],venues:[],extra:{},holidays:{},seeded:false},cert:{center:'花蓮',depts:{},months:{}}},
   biz:{months:{},lottery:[],eipLog:[]},
   org:{recruits:[],plans:[],claims:[]},
-  fin:{entries:[],opening:{'公基金':'','營運基金':'','課程結餘款':''},cats:{'收入':[],'支出':[]},checks:{},bdays:[],bdayDates:{},bdayDone:{}},
+  fin:{entries:[],opening:{'公基金':'','營運基金':'','教育訓練費用':''},cats:{'收入':[],'支出':[]},checks:{},bdays:[],bdayDates:{},bdayDone:{}},
   info:{posts:[],banned:[],alts:{},cats:[]},
   event:{events:[]},
   templates:{},
