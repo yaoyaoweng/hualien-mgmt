@@ -75,7 +75,7 @@ function finActEntry(){const acts=[...new Set(['月例會&慶生',...S.fin.entri
       L.forEach(x=>S.fin.entries.push({id:uid(),...base,type:'支出',cat:act,note:x.note,amount:String(x.amount),voucher:''}));
       if(ia)S.fin.entries.push({id:uid(),...base,type:'收入',cat:q('#fa_ii').value.trim()||'總公司匯入款',note:q('#fa_in').value.trim()||act,amount:String(ia),voucher:''});
       if(!S.fin.cats['支出'].includes(act))S.fin.cats['支出'].push(act);
-      log(`活動記帳：${act} ${L.length} 筆`);save();closeModal();TAB.fund=base.fund;render();toast('已記入 '+base.fund)}})}
+      log(`活動記帳：${act} ${L.length} 筆`);save();closeModal();TAB.fund=base.fund;TAB.finSec=base.fund;render();toast('已記入 '+base.fund)}})}
 
 /* ---- 活動統計：依項目（活動）彙總，總務一眼看出每種活動花多少 ---- */
 function finActsView(){const y=String(TAB.finY||today().slice(0,4));const fsel=TAB.actF||'';

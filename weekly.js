@@ -17,16 +17,16 @@ function wkRisks(){const t=today(),m=ym(),R=[];const add=(lv,g,text,go)=>R.push(
     if(e.deadline&&e.deadline>=t&&e.deadline<=addDays(t,3))add('w',e.g,`「${e.title}」報名 ${fmtD(e.deadline)} 截止`,`TAB.ev='${e.id}';go('event')`)});
   // 報名費未收（已辦完的活動）
   const unpaid=[];S.event.events.filter(e=>e.fee>0&&e.date&&e.date<t).forEach(e=>{const n=e.regs.filter(r=>!r.paid).length;if(n)unpaid.push({e,n})});
-  if(unpaid.length)add('w','fin',`已辦完的活動還有 ${unpaid.reduce((s,x)=>s+x.n,0)} 人沒繳報名費（${unpaid.map(x=>x.e.title).slice(0,2).join('、')}${unpaid.length>2?'…':''}）`,`TAB.finSec='fee';go('fin')`);
+  if(unpaid.length)add('w','fin',`已辦完的活動還有 ${unpaid.reduce((s,x)=>s+x.n,0)} 人沒繳報名費（${unpaid.map(x=>x.e.title).slice(0,2).join('、')}${unpaid.length>2?'…':''}）`,`TAB.finSec='events';go('fin')`);
   // 活動已結束但還沒結案
   S.event.events.filter(e=>e.date&&e.date<addDays(t,-14)&&e.date>=addDays(t,-90)&&e.st!=='已結案').forEach(e=>add('w',e.g,`「${e.title}」已經辦完兩週，還沒結案`,`TAB.ev='${e.id}';TAB.evDoc='close';go('event')`));
   // 請款單
   const cl=(S.org.claims||[]).filter(c=>c.st==='已送出'&&c.date&&c.date<addDays(t,-21));if(cl.length)add('w','fin',`${cl.length} 張請款單送出超過 3 週還沒撥款`,`TAB.org='claims';go('org')`);
   // 帳務
   if(typeof FUNDS!=='undefined')FUNDS.forEach(f=>{if(S.fin.opening[f]===''||S.fin.opening[f]==null)return;const b=(+S.fin.opening[f]||0)+S.fin.entries.filter(e=>e.fund===f).reduce((s,e)=>s+(e.type==='收入'?1:-1)*(+e.amount||0),0);
-    if(b<0)add('bad','fin',`${f}結餘是負的（−$${money(-b)}），請確認是否有總公司匯入款還沒記`,`TAB.finSec='ledger';TAB.fund='${f}';go('fin')`);
-    else if(b<1000)add('w','fin',`${f}只剩 $${money(b)}`,`TAB.finSec='ledger';TAB.fund='${f}';go('fin')`)});
-  const pm=shiftM(m,-1);if(+t.slice(8)>=10&&FUNDS.some(f=>S.fin.entries.some(e=>e.fund===f&&(e.date||'').startsWith(pm))&&!(S.fin.checks||{})[f+'|'+pm]))add('w','fin',`${+pm.slice(5)} 月的帳還沒核對`,`TAB.finSec='year';go('fin')`);
+    if(b<0)add('bad','fin',`${f}結餘是負的（−$${money(-b)}），請確認是否有總公司匯入款還沒記`,`TAB.finSec='${f}';go('fin')`);
+    else if(b<1000)add('w','fin',`${f}只剩 $${money(b)}`,`TAB.finSec='${f}';go('fin')`)});
+  const pm=shiftM(m,-1);
   // 課程：未來 7 天缺講師
   const nc=(S.edu.courses||[]).filter(c=>c.date>=t&&c.date<=addDays(t,7)&&c.status!=='已取消'&&c.topic&&!c.teacher&&!/月例會|早會|例會/.test(c.topic));
   if(nc.length)add('w','edu',`未來 7 天有 ${nc.length} 堂課還沒排講師（${nc.slice(0,2).map(c=>fmtD(c.date)+' '+c.topic).join('、')}）`,`go('edu')`);

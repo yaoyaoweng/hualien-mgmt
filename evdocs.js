@@ -49,11 +49,16 @@ async function evDocDl(id,kind){const e=evPrep(S.event.events.find(x=>x.id===id)
     dl(`${name}_${e.title.slice(0,24)}.docx`,new Blob([out],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}));toast('已產生 Word')}
   catch(err){console.warn(err);toast('產生失敗，請再試一次')}}
 /* 總務財務組：活動收支 */
-function finEventsView(){const L=S.event.events.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+function finEventsView(){const ed=ROLE==='boss'||ROLE==='fin';const L=S.event.events.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const booked=e=>S.fin.entries.filter(x=>x.evId===e.id&&x.type==='收入').reduce((s,x)=>s+(+x.amount||0),0);
   const rows=L.map(e=>{evPrep(e);const cl=S.org.claims.filter(c=>c.evId===e.id);const clT=cl.reduce((s,c)=>s+clmTotal(c),0);const pend=cl.filter(c=>c.st!=='已撥款').length;
-    const bud=evSum(e.budgetItems,'exp'),ai=evSum(e.actualItems,'inc'),ae=evSum(e.actualItems,'exp');const due=e.fee?e.regs.length*e.fee:0,got=evRegIncome(e);
-    return[`<a href="#" onclick="TAB.ev='${e.id}';TAB.evDoc='close';go('event');return false"><b>${esc(e.title)}</b></a><br><span class="mute">${fmtD(e.date)}・${esc(GROUPS[e.g]?.name||'')}</span>`,bud?'$'+money(bud):'—',
-      e.fee?`$${money(got)} / $${money(due)}${got<due?` <span class="tag w">差 $${money(due-got)}</span>`:' <span class="tag ok">已收齊</span>'}`:'免費',
-      e.actualItems.length?`收 $${money(ai)}・支 $${money(ae)}<br><b>餘 ${evM(ai-ae)}</b>`:'<span class="mute">未結案</span>',
+    const due=e.fee?e.regs.length*e.fee:0,got=evRegIncome(e),gap=got-booked(e);
+    return[`<a href="#" onclick="TAB.ev='${e.id}';TAB.evDoc='close';go('event');return false"><b>${esc(e.title)}</b></a><br><span class="mute">${fmtD(e.date)}・${esc(GUI[e.g]?.short||GROUPS[e.g]?.name||'')}主辦</span>`,
+      e.fee?`已收 $${money(got)}／應收 $${money(due)}${got<due?`<br><span class="tag w">還差 $${money(due-got)}</span>`:' <span class="tag ok">收齊</span>'}`:'<span class="mute">免費</span>',
+      gap>0?(ed?`<button class="btn sm p" onclick="finBookFee('${e.id}')">記入帳本 $${money(gap)}</button>`:`<span class="tag w">$${money(gap)} 未入帳</span>`):got?'<span class="tag ok">已入帳</span>':'—',
       cl.length?`$${money(clT)}（${cl.length} 張${pend?`，${pend} 張未撥款`:''}）`:'—']});
-  return`<div class="note">各活動的預算、報名費收款、結案收支與請款單，一次對帳。點活動名稱可以看結案報告並下載 Word。</div>`+table(['活動','預算支出','報名費 已收／應收','結案收支','請款單'],rows,'還沒有活動')}
+  const unpaid=[];S.event.events.filter(e=>e.fee>0).forEach(e=>e.regs.filter(r=>!r.paid).forEach(r=>unpaid.push({e,r})));
+  return`<div class="note">這裡的活動來自「活動與課程報名」，也就是業務推動組、組織發展組、教育訓練組開的活動。總務在這裡收報名費、把報名費記入帳本、追請款單。點活動名稱可以看結案報告。</div>`+
+    table(['活動','報名費','記入帳本','請款單'],rows,'還沒有活動')+
+    `<div class="card" style="margin-top:14px"><h3><span class="ttl">還沒繳報名費（${unpaid.length} 人）</span><span class="sp"></span>${unpaid.length?`<button class="btn sm teal" onclick="copy(finFeeText())">複製 LINE 催繳文字</button>`:''}</h3>`+
+    table(['姓名','單位','活動','#金額',''],unpaid.map(({e,r})=>[`<b>${esc(r.name)}</b>`,esc(r.unit||''),esc(e.title),money(e.fee),ed?`<button class="btn sm" onclick="regPaid('${e.id}','${r.id}',true);toast('${esc(r.name)} 已繳費')">標記已繳</button>`:'']),'全部都繳清了')+`</div>`}

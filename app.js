@@ -510,34 +510,34 @@ function orgYearCsv(y){const keys=Object.keys(ORG_T);const rows=S.org.recruits.f
 const FUNDS=['公基金','營運基金','課程結餘款'];
 const FUND_SUB={'公基金':'事業部＆業務人員公基金','營運基金':'單位日常支出基金','課程結餘款':'單位課程結餘款（訓練費用）'};
 function vFin(){
-  if(!seeFin())TAB.finSec='minutes';const secTabs=tabs('finSec',[...(seeFin()?[['ledger','三本帳'],['year','年度報表'],['acts','活動統計'],['fee','收費對帳'],['events','活動文件收支'],['bday','同仁生日']]:[]),['minutes','會議記錄']],'ledger');
-  if(TAB.finSec==='acts'&&seeFin())return personaHead('fin')+lockNote('fin')+secTabs+finActsView();
-  if(TAB.finSec==='bday'&&seeFin())return personaHead('fin')+lockNote('fin')+secTabs+bdayView(can('fin'));
-  if(TAB.finSec==='events'&&seeFin())return personaHead('fin')+lockNote('fin')+secTabs+finEventsView();
-  if(TAB.finSec==='year'&&seeFin())return personaHead('fin')+lockNote('fin')+secTabs+finYearView(can('fin'));
-  if(TAB.finSec==='fee'&&seeFin())return personaHead('fin')+lockNote('fin')+secTabs+finFeeView();
-  if((TAB.finSec||'ledger')==='minutes'){
+  const map={ledger:FUNDS.includes(TAB.fund)?TAB.fund:'公基金',year:'公基金',acts:'公基金',fee:'events'};if(map[TAB.finSec])TAB.finSec=map[TAB.finSec];
+  if(!seeFin())TAB.finSec='minutes';const sec=TAB.finSec||'公基金';
+  const secTabs=tabs('finSec',[...(seeFin()?[...FUNDS.map(f=>[f,f]),['events','活動收支'],['bday','同仁生日']]:[]),['minutes','會議記錄']],'公基金');
+  const head=personaHead('fin')+lockNote('fin')+secTabs;
+  if(sec==='bday'&&seeFin())return head+bdayView(can('fin'));
+  if(sec==='events'&&seeFin())return head+finEventsView();
+  if(sec==='minutes'||!FUNDS.includes(sec)){
     if(!(ROLE==='boss'||GROUPS[ROLE]))return personaHead('fin')+`<div class="note">會議記錄僅限各組負責人與最高管理員查看。</div>`;
-    return personaHead('fin')+lockNote('fin')+secTabs+minutesView(can('fin'));
+    return head+minutesView(can('fin'));
   }
-  if(typeof finNorm==='function')finNorm();const ed=can('fin');const fund=FUNDS.includes(TAB.fund)?TAB.fund:'公基金';const m=TAB.finM||ym();
-  const open=+S.fin.opening[fund]||0;
-  const all=S.fin.entries.filter(e=>e.fund===fund).sort((a,b)=>a.date.localeCompare(b.date));
-  let run=open;const withBal=all.map(e=>{run+=(e.type==='收入'?1:-1)*(+e.amount||0);return{...e,bal:run}});
-  const list=withBal.filter(e=>m==='all'||e.date.startsWith(m)).reverse();
-  const inc=list.filter(e=>e.type==='收入').reduce((s,e)=>s+(+e.amount||0),0),out=list.filter(e=>e.type==='支出').reduce((s,e)=>s+(+e.amount||0),0);
-  const cat={};list.forEach(e=>{const k=e.type+'・'+(e.cat||'未分類');cat[k]=(cat[k]||0)+(+e.amount||0)});
-  let h=personaHead('fin')+lockNote('fin')+secTabs+tabs('fund',FUNDS.map(f=>[f,f]),'公基金')+`<p class="mute" style="margin:-6px 0 12px">${FUND_SUB[fund]}</p>`;
-  h+=`<div class="kgrid" style="margin-bottom:14px"><div class="kpi"><div class="l">目前結餘</div><div class="v">$${money(run)}</div><div class="s">期初 ${S.fin.opening[fund]===''?'<span class="warn-t">待填</span>':'$'+money(open)}</div></div><div class="kpi"><div class="l">${m==='all'?'全部':'本期'}收入</div><div class="v ok-t">+${money(inc)}</div></div><div class="kpi a"><div class="l">${m==='all'?'全部':'本期'}支出</div><div class="v warn-t">−${money(out)}</div></div></div>`;
-  h+=`<div class="bar">${ed?`<button class="btn p" onclick="editEntry()">${I('plus',15)}記一筆</button><button class="btn gold" onclick="finActEntry()">活動記帳</button><button class="btn" onclick="editOpening()">期初餘額與項目</button><button class="btn" onclick="finImport()">匯入 Excel 帳本</button>`:''}<input type="month" value="${m==='all'?'':m}" onchange="TAB.finM=this.value||'all';render()"><button class="btn sm" onclick="TAB.finM='all';render()">全部</button><span class="sp"></span><button class="btn" onclick="finExport()">匯出 Excel</button><button class="btn" onclick="finPrint()">列印報表</button></div>`;
-  h+=table(['日期','收支','項目','備註／明細','憑證','經手人','#金額','#結餘',''],list.map(e=>[fmtD(e.date),`<span class="tag ${e.type==='收入'?'ok':'bad'}">${e.type}</span>`,esc(e.cat||''),esc(e.note||''),esc(e.voucher||''),esc(e.handler||''),(e.type==='收入'?'+':'−')+money(e.amount),money(e.bal),ed?`<button class="btn sm" onclick="editEntry('${e.id}')">編輯</button>`:'']),'這段期間沒有收支');
-  if(Object.keys(cat).length)h+=`<div class="card" style="margin-top:14px"><h3><span class="ttl">項目統計</span></h3>${Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="rank"><span style="flex:1">${esc(k)}</span><b>${money(v)}</b></div>`).join('')}</div>`;
+  if(typeof finNorm==='function')finNorm();const ed=can('fin');const fund=sec;TAB.fund=fund;
+  const y=TAB.finY||today().slice(0,4);const r=finRows();const startBal=finYearStart(fund,y);const nowBal=finYearStart(fund,'9999');
+  let h=head+`<div class="bar" style="margin-bottom:6px"><span class="mute">${FUND_SUB[fund]}</span><span class="sp"></span><span>目前結餘 <b style="font-size:20px">$${money(nowBal)}</b></span></div>`;
+  h+=`<div class="bar"><select onchange="TAB.finY=this.value;render()">${finYears().map(v=>`<option value="${v}"${v===y?' selected':''}>${v==='all'?'全部年度':v+' 年'}</option>`).join('')}</select>${ed?`<button class="btn p" onclick="editEntry()">${I('plus',15)}記一筆</button><button class="btn gold" onclick="finActEntry()">活動記帳（一次記多筆）</button>`:''}<span class="sp"></span>${ed?`<button class="btn" onclick="finImport()">匯入 Excel</button><button class="btn" onclick="editOpening()">期初餘額</button>`:''}<button class="btn" onclick="finExport()">匯出 Excel</button><button class="btn" onclick="finPrint()">列印</button></div>`;
+  const ti=r.filter(e=>e.type==='收入').reduce((s,e)=>s+(+e.amount||0),0),to=r.filter(e=>e.type==='支出').reduce((s,e)=>s+(+e.amount||0),0);
+  const rows=[[y==='all'?'':'',`<b>${y==='all'?'期初餘額':'前期結餘'}</b>`,'','',`<b>${money(startBal)}</b>`,'',''],
+    ...r.map(e=>[fmtD(e.date),esc(e.cat||''),e.type==='收入'?money(e.amount):'',e.type==='支出'?money(e.amount):'',money(e.bal),esc(e.note||''),ed?`<button class="btn sm" onclick="editEntry('${e.id}')">編輯</button>`:'']),
+    ['','<b>合計</b>',`<b>${money(ti)}</b>`,`<b>${money(to)}</b>`,`<b>${money(startBal+ti-to)}</b>`,'','']];
+  h+=table(['日期','項目','#收入','#支出','#餘額','備註',''],rows,'');
   return h}
+function finYears(){const ys=new Set([today().slice(0,4)]);S.fin.entries.forEach(e=>e.date&&ys.add(e.date.slice(0,4)));return[...[...ys].sort().reverse(),'all']}
+function finYearStart(fund,y){let b=+S.fin.opening[fund]||0;if(y==='all')return b;return b+S.fin.entries.filter(e=>e.fund===fund&&(e.date||'')<y+'-01-01').reduce((s,e)=>s+(e.type==='收入'?1:-1)*(+e.amount||0),0)}
 function editOpening(){form('期初餘額與項目',[...FUNDS.map((f,i)=>({k:'o'+i,label:f+' 期初餘額',type:'number',half:1})),{k:'ci',label:'收入項目（一行一個）',type:'textarea'},{k:'co',label:'支出項目（一行一個）',type:'textarea'}],{...Object.fromEntries(FUNDS.map((f,i)=>['o'+i,S.fin.opening[f]])),ci:S.fin.cats['收入'].join('\n'),co:S.fin.cats['支出'].join('\n')},o=>{S.fin.opening=Object.fromEntries(FUNDS.map((f,i)=>[f,o['o'+i]]));S.fin.cats={'收入':splitLines(o.ci),'支出':splitLines(o.co)};log('修改期初餘額與分類')})}
 function editEntry(id){const e=id?S.fin.entries.find(x=>x.id===id):{fund:FUNDS.includes(TAB.fund)?TAB.fund:'公基金',date:today(),type:'支出'};form(id?'編輯收支':'記一筆',[{k:'fund',label:'帳別',type:'select',opts:FUNDS,half:1},{k:'date',label:'日期',type:'date',req:1,half:1},{k:'type',label:'收支',type:'select',opts:['收入','支出'],half:1},{k:'amount',label:'金額',type:'number',req:1,half:1},{k:'cat',label:'項目（例：月例會&慶生、總公司匯入款）',list:finItems()},{k:'note',label:'備註／明細（例：水果、3月慶生）'},{k:'evId',label:'相關活動（選填，方便活動統計）',type:'select',opts:[['','不指定'],...S.event.events.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,30).map(x=>[x.id,fmtD(x.date)+' '+x.title])]},{k:'voucher',label:'憑證編號',half:1},{k:'handler',label:'經手人',half:1}],e,o=>{if(!(o.amount>0)){toast('金額要大於 0');return false}if(id)Object.assign(e,o);else S.fin.entries.push({id:uid(),...o});log(`${o.fund} ${o.type} ${o.amount}`)},id?`<button class="btn danger-t" onclick="closeModal();delItem(S.fin.entries,'${id}')">刪除</button>`:'')}
-function finRows(){const fund=(FUNDS.includes(TAB.fund)?TAB.fund:'公基金'),m=TAB.finM||ym();let run=+S.fin.opening[fund]||0;return S.fin.entries.filter(e=>e.fund===fund).sort((a,b)=>a.date.localeCompare(b.date)).map(e=>{run+=(e.type==='收入'?1:-1)*(+e.amount||0);return{...e,bal:run}}).filter(e=>m==='all'||e.date.startsWith(m))}
-function finExport(){const f=(FUNDS.includes(TAB.fund)?TAB.fund:'公基金'),m=TAB.finM||ym();csv(`${f}_${m==='all'?'全部':m}.csv`,['日期','收支','分類','摘要','憑證','經手人','收入','支出','結餘'],finRows().map(e=>[e.date,e.type,e.cat,e.note,e.voucher,e.handler,e.type==='收入'?+e.amount:'',e.type==='支出'?+e.amount:'',e.bal]))}
-function finPrint(){const f=(FUNDS.includes(TAB.fund)?TAB.fund:'公基金'),m=TAB.finM||ym();const r=finRows();const inc=r.filter(e=>e.type==='收入').reduce((s,e)=>s+(+e.amount),0),out=r.filter(e=>e.type==='支出').reduce((s,e)=>s+(+e.amount),0);printHTML(f+'報表',`<h1>花蓮業務中心　${f}收支報表</h1><div class="m">期間：${m==='all'?'全部':m}　製表：總務財務組　列印日 ${today()}</div><table><tr><th>日期</th><th>分類</th><th>摘要</th><th>憑證</th><th class="n">收入</th><th class="n">支出</th><th class="n">結餘</th></tr>${r.map(e=>`<tr><td>${e.date}</td><td>${esc(e.cat||'')}</td><td>${esc(e.note||'')}</td><td>${esc(e.voucher||'')}</td><td class="n">${e.type==='收入'?money(e.amount):''}</td><td class="n">${e.type==='支出'?money(e.amount):''}</td><td class="n">${money(e.bal)}</td></tr>`).join('')}<tr><th colspan=4>合計</th><th class="n">${money(inc)}</th><th class="n">${money(out)}</th><th class="n">${r.length?money(r[r.length-1].bal):''}</th></tr></table><div style="display:flex;justify-content:space-between;margin-top:18mm"><span>經手：</span><span>總務財務組：</span><span>單位主管：</span></div>`)}
+function finRows(){const fund=FUNDS.includes(TAB.fund)?TAB.fund:'公基金',y=TAB.finY||today().slice(0,4);let run=finYearStart(fund,y);return S.fin.entries.filter(e=>e.fund===fund&&(y==='all'||(e.date||'').startsWith(y))).sort((a,b)=>a.date.localeCompare(b.date)).map(e=>{run+=(e.type==='收入'?1:-1)*(+e.amount||0);return{...e,bal:run}})}
+function finExport(){const f=FUNDS.includes(TAB.fund)?TAB.fund:'公基金',y=TAB.finY||today().slice(0,4);csv(`${f}_${y==='all'?'全部':y+'年'}.csv`,['日期','項目','收入','支出','餘額','備註'],[['',y==='all'?'期初餘額':'前期結餘','','',finYearStart(f,y),''],...finRows().map(e=>[e.date,e.cat||'',e.type==='收入'?+e.amount:'',e.type==='支出'?+e.amount:'',e.bal,e.note||''])])}
+function finPrint(){const f=FUNDS.includes(TAB.fund)?TAB.fund:'公基金',y=TAB.finY||today().slice(0,4);const r=finRows();const st=finYearStart(f,y);const inc=r.filter(e=>e.type==='收入').reduce((s,e)=>s+(+e.amount),0),out=r.filter(e=>e.type==='支出').reduce((s,e)=>s+(+e.amount),0);
+  printHTML(f,`<h1>${y==='all'?'':(+y-1911)+' 年'}花蓮業務中心　${esc(FUND_SUB[f]||f)}</h1><div class="m">製表：總務財務組　列印日 ${today()}</div><table><tr><th>日期</th><th>項目</th><th class="n">收入</th><th class="n">支出</th><th class="n">餘額</th><th>備註</th></tr><tr><td></td><td>${y==='all'?'期初餘額':'前期結餘'}</td><td></td><td></td><td class="n">${money(st)}</td><td></td></tr>${r.map(e=>`<tr><td>${e.date}</td><td>${esc(e.cat||'')}</td><td class="n">${e.type==='收入'?money(e.amount):''}</td><td class="n">${e.type==='支出'?money(e.amount):''}</td><td class="n">${money(e.bal)}</td><td>${esc(e.note||'')}</td></tr>`).join('')}<tr><th></th><th>合計</th><th class="n">${money(inc)}</th><th class="n">${money(out)}</th><th class="n">${money(st+inc-out)}</th><th></th></tr></table>`)}
 
 /* ========== 資訊推動組 ========== */
 function vInfo(){
