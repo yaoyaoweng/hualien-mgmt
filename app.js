@@ -271,14 +271,14 @@ function vBoss(){
   }
   if(tab==='team')h+=CLOUD?accountsView():teamLocalView();
   const tool=ATH_TOOLS.find(t=>t[0]===tab);
-  if(tool)h+=`<div class="bar"><span class="mute">${tool[3]}</span><span class="sp"></span><a class="btn sm" href="tools/${tool[2]}/" target="_blank" rel="noopener">在新視窗開啟</a></div><iframe class="toolf" src="tools/${tool[2]}/" title="${tool[1]}"></iframe>`;
+  if(tool)h+=`<div class="bar"><span class="mute" id="tsBadge" data-k="${tool[3]}">${typeof tsStatus==='function'?tsStatus(tool[3]):''}</span><span class="sp"></span><a class="btn sm" href="tools/${tool[2]}/" target="_blank" rel="noopener">在新視窗開啟</a></div><iframe class="toolf" src="tools/${tool[2]}/" title="${tool[1]}"></iframe>`;
   if(tab==='log'){
     if(CLOUD){h+=`<div id="auditBox"><div class="mute">讀取中…</div></div>`;setTimeout(loadAudit,0)}
     else h+=table(['時間','身分','動作'],S.log.slice(0,200).map(l=>[new Date(l.t).toLocaleString('zh-TW',{hour12:false}),esc(l.who),esc(l.msg)]),'沒有紀錄');
   }
   return h;
 }
-const ATH_TOOLS=[['audit','每月稽核表','audit','業務中心每月自行管理檢核表，可下載 Word'],['sclaim','業務請款單','sales-claim','業務請款單產生器'],['tclaim','出差請款單','trip-claim','出差旅費報告表＋請款單產生器'],['lmap','學習地圖','learningmap','花蓮學習地圖追蹤']];
+const ATH_TOOLS=[['audit','每月稽核表','audit','mgmtChecklist.v1'],['sclaim','業務請款單','sales-claim','gs-sales-claim-v1'],['tclaim','出差請款單','trip-claim','gs-trip-claim-v1'],['lmap','學習地圖','learningmap','hualien-learning-map-2027']];
 function personaHeadAthena(){const p=persona('athena');return`<div class="ghead" style="--gc:#244B43;--gl:#DCE7DE">${avatar('athena',52)}<div class="grow"><div class="en-k">EXECUTIVE OFFICE</div><h2>秘書長辦公室</h2><div class="mute">${esc(p.name)}・任務交辦、五組進度${ROLE==='boss'?'、每月稽核、請款單、學習地圖、公告、帳號與權限':''}</div></div></div>`}
 function teamLocalView(){
   let h=`<div class="card gold-b" style="margin-bottom:14px"><h3><span class="ttl">單位主管</span></h3><div class="bar" style="margin:0"><span>稱呼：<b>${esc(S.team.bossName||'（未填）')}</b></span><span class="sp"></span><button class="btn sm" onclick="bossEdit()">修改稱呼／密碼</button></div></div>`;
