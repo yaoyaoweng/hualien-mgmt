@@ -356,6 +356,8 @@ function renderAll(){
   $('#gMonth').value=curKey; $('#gCheck').value=rec.checkDate; $('#gFill').value=rec.fillDate;
   heroMeta();
   let h='';
+  if(rec.athena&&!rec.athena.confirmed) h+=`<div class="banner" style="background:#E7EFE9;border-color:#B9CFC0"><span>🤖 <b>這份是 Athena 在 ${md(rec.athena.at)} 自動產生的草稿。</b>請逐項檢查，需要的地方直接修改，確認沒問題後按「確認」。</span><button class="btn sm pri" data-act="athenaOk">確認這份稽核表</button></div>`;
+  else if(rec.athena&&rec.athena.confirmed) h+=`<div class="banner" style="background:#F3F6F4;border-color:#D5E0D8"><span>✓ Athena 草稿已於 ${md(rec.athena.okAt)} 確認</span></div>`;
   if(!db.settings.center) h+=`<div class="banner"><span>🏢 <b>請先選擇你的單位。</b>選好後，表頭、檢核句子和 Word 檔名都會自動帶入。</span><button class="btn sm pri" data-act="unit">選擇單位</button></div>`;
   if(!db.settings.staff.length) h+=`<div class="banner"><span>📋 <b>尚未匯入抽查名單。</b>匯入後系統會每月自動輪替抽查同仁，名單不會顯示在主畫面。</span><button class="btn sm pri" data-act="import">匯入名單</button></div>`;
   SECS.forEach((s,si)=>{
@@ -449,6 +451,7 @@ function refresh(){
 $('#main').addEventListener('click',e=>{
   if(e.target.closest('[data-act=import]')){importStaff();return}
   if(e.target.closest('[data-act=unit]')){chooseUnit();return}
+  if(e.target.closest('[data-act=athenaOk]')){rec.athena.confirmed=true;rec.athena.okAt=today();localStorage.setItem(LS,JSON.stringify(db));renderAll();toast('已確認，可以下載 Word 了');try{parent.postMessage({type:'athena-audit-ok',month:curKey},location.origin)}catch(e){}return}
   const card=e.target.closest('.card');if(!card)return;
   const id=+card.id.slice(1),it=IT[id],st=rec.items[id];
   const b=e.target.closest('[data-act],[data-name]');if(!b)return;
@@ -643,7 +646,7 @@ function download(blob,name){const a=document.createElement('a');a.href=URL.crea
 function doExport(){
   const blob=buildDocx();
   download(blob,`${db.settings.center}業務中心自行管理檢核表-${curKey.replace('-','')}.docx`);
-  rec.exportedAt=new Date().toISOString();save();
+  rec.exportedAt=new Date().toISOString();if(rec.athena&&!rec.athena.confirmed){rec.athena.confirmed=true;rec.athena.okAt=today()}save();
   heroMeta();
   toast('Word 已下載，可直接開啟列印');
 }
@@ -664,7 +667,13 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredIns
 $('#bInstall').onclick=async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('#bInstall').hidden=true};
 window.addEventListener('appinstalled',()=>{$('#bInstall').hidden=true;toast('已安裝到電腦')});
 db = load() || seed();
-openMonth(today().slice(0,7));
+/* 營運平台：Athena 每月最後一個週五自動產生草稿（#athena-draft=YYYY-MM），或直接開某個月（#month=YYYY-MM） */
+(function(){const h=location.hash;const md_=h.match(/athena-draft=(\d{4}-\d{2})/),mo=h.match(/month=(\d{4}-\d{2})/);
+  if(md_){const mk=md_[1];openMonth(mk);let created=false;
+    if(!rec.athena&&!rec.exportedAt){const d=today();rec.athena={at:d,confirmed:false};if(d.startsWith(mk)){rec.checkDate=d;rec.fillDate=d}autoDraw(true);created=true}
+    clearTimeout(saveT);localStorage.setItem(LS,JSON.stringify(db));
+    try{parent.postMessage({type:'athena-audit-draft',month:mk,created},location.origin)}catch(e){}return}
+  openMonth(mo?mo[1]:today().slice(0,7))})();
 </script>
 </body>
 </html>
