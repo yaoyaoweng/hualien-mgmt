@@ -506,8 +506,10 @@ function orgYearCsv(y){const keys=Object.keys(ORG_T);const rows=S.org.recruits.f
 /* ========== 總務財務組 ========== */
 const FUNDS=['公積金','營運基金'];
 function vFin(){
-  if(!seeFin())TAB.finSec='minutes';const secTabs=tabs('finSec',[...(seeFin()?[['ledger','收支帳'],['events','活動收支']]:[]),['minutes','會議記錄']],'ledger');
+  if(!seeFin())TAB.finSec='minutes';const secTabs=tabs('finSec',[...(seeFin()?[['ledger','收支帳'],['year','年度報表'],['fee','收費對帳'],['events','活動收支']]:[]),['minutes','會議記錄']],'ledger');
   if(TAB.finSec==='events'&&seeFin())return personaHead('fin')+lockNote('fin')+secTabs+finEventsView();
+  if(TAB.finSec==='year'&&seeFin())return personaHead('fin')+lockNote('fin')+secTabs+finYearView(can('fin'));
+  if(TAB.finSec==='fee'&&seeFin())return personaHead('fin')+lockNote('fin')+secTabs+finFeeView();
   if((TAB.finSec||'ledger')==='minutes'){
     if(!(ROLE==='boss'||GROUPS[ROLE]))return personaHead('fin')+`<div class="note">會議記錄僅限各組負責人與最高管理員查看。</div>`;
     return personaHead('fin')+lockNote('fin')+secTabs+minutesView(can('fin'));
