@@ -33,8 +33,8 @@ function slotOfGroup(g){return g||'athena'}
 /* 匯入人物包（.json）：{app:'hl-mgmt',type:'personas',personas:{slot:{...}},portraits:{slot:'base64'}} */
 async function importPersonaPack(p){
   if(p.app!=='hl-mgmt'||p.type!=='personas')throw new Error('這不是幕僚人物包');
-  let n=0;for(const s of SLOTS.map(x=>x.slot)){const d=p.personas&&p.personas[s];if(!d)continue;
-    const val={...d};if(p.portraits&&p.portraits[s]){await Portraits.put(s,new Blob([unb64(p.portraits[s])],{type:'image/jpeg'}));val.portrait='own'}
+  let n=0;for(const s of SLOTS.map(x=>x.slot)){const d=p.personas&&p.personas[s];const pic=p.portraits&&p.portraits[s];if(!d&&!pic)continue;
+    const val=d?{...d}:{...(Prefs.get(s)||{})}; // 只有肖像（肖像更新包）：保留原本的名字與設定if(pic){await Portraits.put(s,new Blob([unb64(pic)],{type:'image/jpeg'}));val.portrait='own'}
     await Prefs.put(s,val);n++}
   return n}
 async function exportPersonaPack(){const out={app:'hl-mgmt',type:'personas',ver:VER,at:new Date().toISOString(),personas:{},portraits:{}};
