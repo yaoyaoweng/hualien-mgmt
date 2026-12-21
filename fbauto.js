@@ -1,92 +1,99 @@
-/* ========== FB 粉專全自動發文 ==========
-   透過資訊組（或主管）自己帳號部署的 Google Apps Script：
-   ・平台把「已審核」的貼文排入 Google 的待發清單
-   ・Google 每 15 分鐘檢查一次，到了發文日＋時間就用 Meta Graph API 發到粉專（可附圖片）
-   ・發完把貼文連結存起來，平台打開時自動標記「已發文」並回填連結
-   粉專權杖只存在 Google Apps Script 裡，永遠不會出現在網站或資料庫。 */
+/* ========== 粉專小幫手（Google Apps Script 串接） ==========
+   主管用自己的 Google 帳號部署一支 Apps Script，負責三件事：
+   ・Alex／Athena 的 AI：Claude 金鑰只存在 Google 的「指令碼屬性」
+   ・貼文圖片：存在主管自己的 Google 雲端硬碟
+   ・FB 自動發文：粉專權杖只存在 Google；每 15 分鐘把到時間的「已審核」貼文發出去，發完回填連結
+   金鑰和權杖只會從瀏覽器直接送到 Google，不會存進網站或資料庫。
+   團隊金鑰（KEY）給資訊組用來排程、寫稿；管理金鑰（ADMIN）只存在主管個人設定，才能換金鑰／權杖。 */
 "use strict";
 const FB_VER='v25.0';
-function fbA(){S.info.fbAuto=Object.assign({url:'',key:'',page:''},S.info.fbAuto||{});return S.info.fbAuto}
-function fbAutoOn(){const a=fbA();return!!(a.url&&a.key)}
+function fbA(){S.info.fbAuto=Object.assign({url:'',key:'',page:'',ai:false},S.info.fbAuto||{});return S.info.fbAuto}
+function fbAdm(){return(typeof Prefs!=='undefined'&&Prefs.get('_fb_admin'))||{}}
+function fbOn(){const a=fbA();return!!(a.url&&a.key)}
+function fbAutoOn(){return fbOn()&&!!fbA().page}
+function aiOn(){return fbOn()&&!!fbA().ai}
 const FBS={done:{},err:{},queued:[],last:'',pulled:0,busy:false,msg:''};
 
-async function fbCall(action,body,q){const a=fbA();if(!fbAutoOn())throw new Error('尚未設定自動發文');
+async function fbCall(action,body,q,admin){const a=fbA();if(!fbOn())throw new Error('還沒完成「粉專小幫手」設定');
+  const key=admin?fbAdm().key:a.key;if(!key)throw new Error('這台裝置沒有管理金鑰，請單位主管操作');
   let r;
-  if(body)r=await fetch(a.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,action,key:a.key})});
-  else r=await fetch(a.url+(a.url.includes('?')?'&':'?')+new URLSearchParams({action,key:a.key,...(q||{})}));
+  if(body)r=await fetch(a.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,action,key})});
+  else r=await fetch(a.url+(a.url.includes('?')?'&':'?')+new URLSearchParams({action,key,...(q||{})}));
   if(!r.ok)throw new Error('Google 連線失敗（'+r.status+'）');
   let j;try{j=await r.json()}catch(e){throw new Error('Google 回覆格式不正確，請確認部署時「誰可以存取」選了「所有人」')}
-  if(!j.ok)throw new Error(j.error==='key'?'金鑰不符，請重新複製程式碼並部署':j.error||'Google 回覆錯誤');
+  if(!j.ok)throw new Error(j.error==='key'?'金鑰不符，請主管重新設定粉專小幫手':j.error||'Google 回覆錯誤');
   return j}
 
 /* --- 哪些貼文要排入 --- */
 function fbTime(p){return/^\d{2}:\d{2}$/.test(p.time||'')?p.time:'09:00'}
-function fbImg(p){return/^https:\/\/\S+$/.test(p.img||'')?p.img:''}
-function fbBlock(p){if(!p.text||!p.text.trim())return'沒有貼文內容';const hits=S.info.banned.filter(w=>w&&p.text.includes(w));if(hits.length)return'含禁用詞：'+hits.join('、');if(new Blob([p.text]).size>8000)return'內容太長（請少於約 2,500 字）';return''}
-function fbQueueItems(){const from=addDays(today(),-2);return S.info.posts.filter(p=>p.status==='已審核'&&p.date>=from&&!fbBlock(p)).map(p=>({id:p.id,date:p.date,time:fbTime(p),text:p.text,img:fbImg(p)}))}
+function fbImgs(p){return(p.imgs||[]).map(x=>x.id).filter(Boolean)}
+function fbBlock(p){if(!p.text||!p.text.trim())return'沒有貼文內容';const hits=S.info.banned.filter(w=>w&&p.text.includes(w));if(hits.length)return'含禁用詞：'+hits.join('、');
+  if(p.review&&p.review.level==='red')return'Athena 判定違規';if(new Blob([p.text]).size>8000)return'內容太長（請少於約 2,500 字）';return''}
+function fbQueueItems(){const from=addDays(today(),-2);return S.info.posts.filter(p=>p.status==='已審核'&&p.date>=from&&!fbBlock(p)).map(p=>({id:p.id,date:p.date,time:fbTime(p),text:p.text,imgs:fbImgs(p),link:p.kind==='轉發'&&/^https:\/\//.test(p.shareUrl||'')?p.shareUrl:''}))}
 let fbT=null;
-function fbAutoKick(){if(!fbAutoOn()||!can('info'))return;clearTimeout(fbT);fbT=setTimeout(fbQueueSync,1500)}
-async function fbQueueSync(quiet){if(!fbAutoOn())return;try{const j=await fbCall('queue',{items:fbQueueItems()});FBS.queued=j.queued||[];FBS.msg='';if(!quiet)toast('已排入自動發文：'+FBS.queued.length+' 則');fbApply(j)}catch(e){FBS.msg=e.message;if(!quiet)toast('自動發文排程失敗：'+e.message,5000)}}
+function fbAutoKick(){if(!fbAutoOn()||!(can('info')||ROLE==='boss'))return;clearTimeout(fbT);fbT=setTimeout(()=>fbQueueSync(true),1500)}
+async function fbQueueSync(quiet){if(!fbAutoOn())return;try{const j=await fbCall('queue',{items:fbQueueItems()});FBS.msg='';if(!quiet)toast('已排入自動發文：'+(j.queued||[]).length+' 則');fbApply(j)}catch(e){FBS.msg=e.message;if(!quiet)toast('自動發文排程失敗：'+e.message,5000)}}
 
 /* --- 拉回發文結果 --- */
 async function fbPull(force){if(!fbAutoOn()||!(ROLE==='boss'||can('info'))||FBS.busy)return;if(!force&&Date.now()-FBS.pulled<5*60e3)return;
   FBS.busy=true;try{const j=await fbCall('status');FBS.pulled=Date.now();FBS.msg='';fbApply(j)}catch(e){FBS.msg=e.message}finally{FBS.busy=false}}
-function fbApply(j){FBS.done=j.done||{};FBS.err=j.err||{};FBS.queued=j.queued||FBS.queued;FBS.last=j.last||'';if(j.page&&fbA().page!==j.page&&can('info'))fbA().page=j.page;
+function fbApply(j){FBS.done=j.done||{};FBS.err=j.err||{};FBS.queued=j.queued||[];FBS.last=j.last||'';
   let n=0;for(const[id,d]of Object.entries(FBS.done)){const p=S.info.posts.find(x=>x.id===id);if(p&&p.status!=='已發文'){p.status='已發文';if(d.link&&/^https:\/\//.test(d.link))p.link=d.link;n++}}
-  if(n&&can('info')){log('自動發文完成 '+n+' 則');save()}
+  if(n&&(can('info')||ROLE==='boss')){log('自動發文完成 '+n+' 則');save()}
   if(R==='info'||R==='home'||n)render()}
 function fbState(p){if(!fbAutoOn())return'';if(FBS.done[p.id])return'<span class="tag ok">自動已發</span>';
   if(FBS.err[p.id])return`<span class="tag bad" title="${esc(FBS.err[p.id])}">自動發文失敗</span>`;
-  if(p.status==='已審核'){const b=fbBlock(p);if(b)return`<span class="tag bad">不會自動發：${esc(b)}</span>`;if(FBS.queued.includes(p.id))return`<span class="tag">${esc(fbTime(p))} 自動發${fbImg(p)?'・附圖':''}</span>`;return`<span class="tag w">待排入</span>`}return''}
-async function fbNow(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(p.status!=='已審核'){toast('要先把狀態改成「已審核」才能發文');return}const b=fbBlock(p);if(b){toast(b);return}
-  confirmBox('現在就把這則貼文發到 Facebook 粉專？發出後就是公開的。',async()=>{try{toast('發文中…');await fbCall('queue',{items:fbQueueItems()});const j=await fbCall('publish',{id});fbApply(j);toast(FBS.done[id]?'已發到粉專':'發文失敗：'+(FBS.err[id]||'未知原因'),5000)}catch(e){toast('發文失敗：'+e.message,5000)}})}
+  if(p.status==='已審核'){const b=fbBlock(p);if(b)return`<span class="tag bad">不會自動發：${esc(b)}</span>`;if(FBS.queued.includes(p.id))return`<span class="tag">${esc(fbTime(p))} 自動發</span>`;return'<span class="tag w">待排入</span>'}return''}
+async function fbNow(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(p.status!=='已審核'){toast('要先通過審核才能發文');return}const b=fbBlock(p);if(b){toast(b);return}
+  confirmBox('現在就把這則貼文發到 Facebook 粉專？發出後就是公開的。',async()=>{try{toast('發文中…',8000);await fbCall('queue',{items:fbQueueItems()});const j=await fbCall('publish',{id});fbApply(j);toast(FBS.done[id]?'已發到粉專':'發文失敗：'+(FBS.err[id]||'未知原因'),5000)}catch(e){toast('發文失敗：'+e.message,5000)}})}
 
-/* --- 首頁提醒：自動發文失敗 --- */
+/* --- 首頁提醒 --- */
 function fbNote(){if(!fbAutoOn()||!(ROLE==='boss'||can('info')))return'';fbPull();
   const bad=S.info.posts.filter(p=>FBS.err[p.id]&&p.status!=='已發文');
   if(!bad.length&&!FBS.msg)return'';
   return`<div class="note warn" style="cursor:pointer" onclick="TAB.info='posts';go('info')">FB 自動發文：${bad.length?`${bad.length} 則沒發出去（${esc(bad.map(p=>fmtD(p.date)).join('、'))}）`:''}${FBS.msg?`連線問題：${esc(FBS.msg)}`:''}，點這裡看看。</div>`}
 
 /* --- 發文頁上方的狀態列 --- */
-function fbBar(ed){if(!fbAutoOn())return ed?`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow"><b>想讓貼文自動發到粉專？</b>設定一次後，狀態改成「已審核」的貼文會在發文日自動發出，發完自動回填連結。</span><button class="btn gold sm" onclick="fbAutoSetup()">設定自動發文</button></div>`:'';
-  fbPull();const a=fbA();
-  return`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">🤖 <b>自動發文已開啟</b>${a.page?`（粉專：${esc(a.page)}）`:''}。只有「已審核」的貼文會自動發出，時間到後 15 分鐘內發布。${FBS.queued.length?`目前排了 ${FBS.queued.length} 則。`:''}${FBS.msg?`<br><span class="warn-t">連線問題：${esc(FBS.msg)}</span>`:''}</span>${ed?`<button class="btn sm" onclick="fbQueueSync()">重新排入</button><button class="btn sm" onclick="fbAutoSetup()">設定</button>`:''}</div>`}
+function fbBar(ed){const boss=ROLE==='boss';
+  if(!fbOn())return boss?`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow"><b>還沒啟用粉專小幫手。</b>設定後 Alex 會幫忙寫稿和做圖卡、Athena 會先做法規初審，也可以設定到時間自動發到粉專。</span><button class="btn gold sm" onclick="fbAutoSetup()">設定粉專小幫手</button></div>`
+    :`<div class="note">粉專小幫手（Alex 寫稿、Athena 初審、自動發文）要由單位主管先完成設定。</div>`;
+  if(fbAutoOn())fbPull();const a=fbA();
+  const parts=[a.ai?'✅ Alex／Athena AI 已啟用':'⚪ AI 還沒設定金鑰',a.page?`✅ 自動發文已開啟（${esc(a.page)}）`:'⚪ FB 自動發文還沒連接'];
+  return`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">${parts.join('　')}${a.page?`<br><span class="mute">只有「已審核」的貼文會在發文日的時間自動發出（15 分鐘內）。${FBS.queued.length?`目前排了 ${FBS.queued.length} 則。`:''}</span>`:''}${FBS.msg?`<br><span class="warn-t">連線問題：${esc(FBS.msg)}</span>`:''}</span>${a.page&&ed?`<button class="btn sm" onclick="fbQueueSync()">重新排入</button>`:''}${boss?`<button class="btn sm" onclick="fbAutoSetup()">設定</button>`:''}</div>`}
 
 /* --- Apps Script 程式碼 --- */
-function fbScript(key,page){return`/* 花蓮營運平台 → Facebook 粉專自動發文
-   這段程式在你自己的 Google 帳號執行。粉專權杖只存在這裡（指令碼屬性），
-   平台只會送來「已審核」的貼文，到了發文日＋時間才會發出。 */
-
-// ① 把 Meta 拿到的「長期權杖」貼在下面兩個引號中間（只要第一次，換好後可以刪掉）
-const FB_TOKEN='';
-
-// ② 你的粉專名稱（管理多個粉專時用來挑選；只有一個可以留空）
-const PAGE_NAME=${JSON.stringify(page||'')};
-
+function fbScript(key,admin){return`/* 花蓮營運平台「粉專小幫手」
+   在你自己的 Google 帳號執行。Claude 金鑰、FB 粉專權杖都只存在這個專案的「指令碼屬性」，
+   不會出現在網站或資料庫。這段程式不用修改，貼上、儲存、部署就好。 */
 const KEY=${JSON.stringify(key)};
+const ADMIN=${JSON.stringify(admin)};
 const VER='${FB_VER}';
+const MODEL='claude-opus-5-5';
 const TZ='Asia/Taipei';
 const P=PropertiesService.getScriptProperties();
 function out_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
+function now_(){return Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd HH:mm')}
+/* ---------- Facebook ---------- */
 function api_(path,params,post){const u='https://graph.facebook.com/'+VER+'/'+path;let r;
   if(post)r=UrlFetchApp.fetch(u,{method:'post',payload:params,muteHttpExceptions:true});
   else r=UrlFetchApp.fetch(u+'?'+Object.keys(params).map(k=>k+'='+encodeURIComponent(params[k])).join('&'),{muteHttpExceptions:true});
-  const j=JSON.parse(r.getContentText()||'{}');if(j.error)throw new Error(j.error.message||'Facebook 錯誤');return j}
-function page_(){const id=P.getProperty('PAGE_ID'),tk=P.getProperty('PAGE_TOKEN');if(id&&tk)return{id:id,tk:tk,name:P.getProperty('PAGE_NAME')||''};
-  if(!FB_TOKEN)throw new Error('還沒把 FB 權杖貼到程式碼第 ① 項');let pg=null;
-  try{const j=api_('me/accounts',{access_token:FB_TOKEN,fields:'id,name,access_token',limit:100});const L=j.data||[];
-    if(L.length){pg=PAGE_NAME?L.filter(x=>x.name===PAGE_NAME)[0]:L[0];if(!pg)throw new Error('找不到粉專「'+PAGE_NAME+'」，你管理的粉專有：'+L.map(x=>x.name).join('、'))}}
+  const j=JSON.parse(r.getContentText()||'{}');if(j.error)throw new Error('Facebook：'+(j.error.message||'錯誤'));return j}
+function page_(){const id=P.getProperty('PAGE_ID'),tk=P.getProperty('PAGE_TOKEN');if(!id||!tk)throw new Error('還沒連接 Facebook 粉專');return{id:id,tk:tk,name:P.getProperty('PAGE_NAME')||''}}
+function setFb_(tok,name){let pg=null;
+  try{const L=(api_('me/accounts',{access_token:tok,fields:'id,name,access_token',limit:100}).data)||[];
+    if(L.length){pg=name?L.filter(x=>x.name===name)[0]:L[0];if(!pg)throw new Error('找不到粉專「'+name+'」，你管理的粉專有：'+L.map(x=>x.name).join('、'))}}
   catch(e){if(/找不到粉專/.test(e.message))throw e}
-  if(!pg){const me=api_('me',{access_token:FB_TOKEN,fields:'id,name'});pg={id:me.id,name:me.name,access_token:FB_TOKEN}}
-  P.setProperties({PAGE_ID:pg.id,PAGE_TOKEN:pg.access_token,PAGE_NAME:pg.name});return{id:pg.id,tk:pg.access_token,name:pg.name}}
+  if(!pg){const me=api_('me',{access_token:tok,fields:'id,name'});pg={id:me.id,name:me.name,access_token:tok}}
+  P.setProperties({PAGE_ID:pg.id,PAGE_TOKEN:pg.access_token,PAGE_NAME:pg.name});trig_();return pg.name}
 function trig_(){if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='run'))ScriptApp.newTrigger('run').timeBased().everyMinutes(15).create()}
 function all_(){const a=P.getProperties();const r={q:{},d:{},e:{}};Object.keys(a).forEach(k=>{const m=k.match(/^([qde])_(.+)$/);if(m)try{r[m[1]][m[2]]=JSON.parse(a[k])}catch(x){}});return r}
 function status_(){const a=all_();const err={};Object.keys(a.e).forEach(id=>err[id]=a.e[id].msg);
-  return{ok:true,page:P.getProperty('PAGE_NAME')||'',done:a.d,err:err,queued:Object.keys(a.q),last:P.getProperty('LAST')||''}}
-function now_(){return Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd HH:mm')}
-function publish_(it){const pg=page_();let id;
-  if(it.img){const j=api_(pg.id+'/photos',{url:it.img,caption:it.text,access_token:pg.tk},true);id=j.post_id||j.id}
-  else{const j=api_(pg.id+'/feed',{message:it.text,access_token:pg.tk},true);id=j.id}
+  return{ok:true,page:P.getProperty('PAGE_NAME')||'',ai:!!P.getProperty('CLAUDE_KEY'),done:a.d,err:err,queued:Object.keys(a.q),last:P.getProperty('LAST')||''}}
+function blob_(id){return DriveApp.getFileById(id).getBlob()}
+function publish_(it){const pg=page_();let id;const ids=it.imgs||[];
+  if(ids.length===1){const j=api_(pg.id+'/photos',{source:blob_(ids[0]),caption:it.text,access_token:pg.tk},true);id=j.post_id||j.id}
+  else if(ids.length>1){const p={message:it.text,access_token:pg.tk};ids.forEach((f,i)=>{const m=api_(pg.id+'/photos',{source:blob_(f),published:'false',access_token:pg.tk},true);p['attached_media['+i+']']=JSON.stringify({media_fbid:m.id})});id=api_(pg.id+'/feed',p,true).id}
+  else{const p={message:it.text,access_token:pg.tk};if(it.link)p.link=it.link;id=api_(pg.id+'/feed',p,true).id}
   let link='';try{link=api_(id,{fields:'permalink_url',access_token:pg.tk}).permalink_url||''}catch(e){}
   if(!/^https:/.test(link))link='https://www.facebook.com/'+id;
   P.setProperty('d_'+it.id,JSON.stringify({post:id,link:link,at:now_()}));P.deleteProperty('q_'+it.id);P.deleteProperty('e_'+it.id)}
@@ -96,59 +103,106 @@ function run(){const lock=LockService.getScriptLock();if(!lock.tryLock(1000))ret
   Object.keys(a.q).forEach(id=>{const it=a.q[id];if(a.d[id]){P.deleteProperty('q_'+id);return}
     if(it.date<old){P.setProperty('e_'+id,JSON.stringify({n:3,msg:'已過發文日兩天以上，沒有自動發出',sig:JSON.stringify(it)}));P.deleteProperty('q_'+id);return}
     if(it.date+' '+it.time<=n)try_(it)});P.setProperty('LAST',n)}finally{lock.releaseLock()}}
-function doGet(e){try{const p=e.parameter;if(p.key!==KEY)return out_({ok:false,error:'key'});
-  if(p.action==='ping'){const pg=page_();trig_();return out_({ok:true,page:pg.name})}
-  if(p.action==='status')return out_(status_());
+function queue_(items){const a=all_();Object.keys(a.q).forEach(id=>P.deleteProperty('q_'+id));
+  (items||[]).forEach(it=>{if(a.d[it.id])return;const o={id:String(it.id),date:String(it.date),time:String(it.time||'09:00'),text:String(it.text||''),imgs:(it.imgs||[]).map(String).slice(0,10),link:/^https:\\/\\//.test(it.link||'')?String(it.link):''};
+    if(!o.text.trim())return;const er=a.e[o.id];if(er){if(er.sig===JSON.stringify(o)&&er.n>=3)return;if(er.sig!==JSON.stringify(o))P.deleteProperty('e_'+o.id)}
+    P.setProperty('q_'+o.id,JSON.stringify(o))});
+  if(P.getProperty('PAGE_ID'))trig_();return status_()}
+/* ---------- 圖片（存在你的雲端硬碟） ---------- */
+function folder_(){const id=P.getProperty('FOLDER');if(id)try{return DriveApp.getFolderById(id)}catch(e){}
+  const f=DriveApp.createFolder('花蓮營運平台－粉專圖片');P.setProperty('FOLDER',f.getId());return f}
+/* ---------- Claude（Alex 寫稿、Athena 審稿） ---------- */
+function claude_(b){const key=P.getProperty('CLAUDE_KEY');if(!key)throw new Error('還沒設定 Claude 金鑰');
+  const msgs=JSON.parse(JSON.stringify(b.messages||[]));
+  if(b.driveImgs&&b.driveImgs.length&&msgs.length){const c=msgs[0].content;const imgs=b.driveImgs.slice(0,6).map(id=>{const bl=blob_(String(id));return{type:'image',source:{type:'base64',media_type:bl.getContentType()||'image/jpeg',data:Utilities.base64Encode(bl.getBytes())}}});msgs[0].content=imgs.concat(typeof c==='string'?[{type:'text',text:c}]:c)}
+  const body={model:MODEL,max_tokens:Math.min(+b.max_tokens||3000,6000),system:String(b.system||''),messages:msgs,output_config:{effort:'low'},fallbacks:'default'};
+  if(b.format)body.output_config.format={type:'json_schema',schema:b.format};
+  if(b.web)body.tools=[{type:'web_search_20260318',name:'web_search',max_uses:3}];
+  let j;for(let i=0;i<5;i++){
+    const hd={'x-api-key':key,'anthropic-version':'2026-10-21'};if(body.fallbacks)hd['anthropic-beta']='server-side-fallback-2026-07-01';
+    const r=UrlFetchApp.fetch('https://api.anthropic.com/v1/messages',{method:'post',contentType:'application/json',headers:hd,payload:JSON.stringify(body),muteHttpExceptions:true});
+    j=JSON.parse(r.getContentText()||'{}');
+    if(j.error){if(body.fallbacks&&/fallback/i.test(j.error.message||'')){delete body.fallbacks;continue}throw new Error('Claude：'+(j.error.message||j.error.type))}
+    if(j.stop_reason==='pause_turn'){body.messages=body.messages.concat([{role:'assistant',content:j.content}]);continue}
+    break}
+  if(j.stop_reason==='refusal')throw new Error('AI 不處理這則內容，請改寫後再試');
+  return{ok:true,text:(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join(''),stop:j.stop_reason}}
+/* ---------- 網頁入口 ---------- */
+function doGet(e){try{const p=e.parameter;if(p.key!==KEY&&p.key!==ADMIN)return out_({ok:false,error:'key'});
+  if(p.action==='ping'||p.action==='status')return out_(status_());
   return out_({ok:false,error:'unknown action'})}catch(err){return out_({ok:false,error:String(err.message||err)})}}
-function doPost(e){const lock=LockService.getScriptLock();lock.waitLock(30000);try{const b=JSON.parse(e.postData.contents);if(b.key!==KEY)return out_({ok:false,error:'key'});
-  if(b.action==='queue'){const a=all_();Object.keys(a.q).forEach(id=>P.deleteProperty('q_'+id));
-    (b.items||[]).forEach(it=>{if(a.d[it.id])return;const o={id:String(it.id),date:String(it.date),time:String(it.time||'09:00'),text:String(it.text||''),img:/^https:\\/\\//.test(it.img||'')?String(it.img):''};
-      if(!o.text.trim())return;const er=a.e[o.id];if(er){if(er.sig===JSON.stringify(o)&&er.n>=3)return;if(er.sig!==JSON.stringify(o))P.deleteProperty('e_'+o.id)}P.setProperty('q_'+o.id,JSON.stringify(o))});
-    trig_();return out_(status_())}
-  if(b.action==='publish'){const er=JSON.parse(P.getProperty('e_'+b.id)||'{}');const it=JSON.parse(P.getProperty('q_'+b.id)||er.sig||'null');if(!it){if(P.getProperty('d_'+b.id))return out_(status_());return out_({ok:false,error:'這則貼文不在待發清單（要先設成「已審核」）'})}
+function doPost(e){let lock=null;try{const b=JSON.parse(e.postData.contents);const adm=b.key===ADMIN;if(b.key!==KEY&&!adm)return out_({ok:false,error:'key'});
+  if(b.action==='claude')return out_(claude_(b));
+  if(b.action==='upload'){const f=folder_().createFile(Utilities.newBlob(Utilities.base64Decode(b.b64),b.mime||'image/jpeg',b.name||'image.jpg'));return out_({ok:true,id:f.getId()})}
+  if(b.action==='img'){const bl=blob_(String(b.id));return out_({ok:true,mime:bl.getContentType(),b64:Utilities.base64Encode(bl.getBytes())})}
+  lock=LockService.getScriptLock();lock.waitLock(30000);
+  if(b.action==='queue')return out_(queue_(b.items));
+  if(b.action==='publish'){const er=JSON.parse(P.getProperty('e_'+b.id)||'{}');const it=JSON.parse(P.getProperty('q_'+b.id)||er.sig||'null');
+    if(!it){if(P.getProperty('d_'+b.id))return out_(status_());return out_({ok:false,error:'這則貼文不在待發清單（要先通過審核）'})}
     P.deleteProperty('e_'+b.id);try_(it);return out_(status_())}
-  return out_({ok:false,error:'unknown action'})}catch(err){return out_({ok:false,error:String(err.message||err)})}finally{lock.releaseLock()}}
+  if(!adm)return out_({ok:false,error:'這個動作要由單位主管操作'});
+  if(b.action==='setClaude'){const old=P.getProperty('CLAUDE_KEY');P.setProperty('CLAUDE_KEY',String(b.claudeKey||'').trim());
+    try{claude_({messages:[{role:'user',content:'請只回覆：OK'}],max_tokens:300})}catch(err){if(old)P.setProperty('CLAUDE_KEY',old);else P.deleteProperty('CLAUDE_KEY');throw err}return out_(status_())}
+  if(b.action==='setFb'){setFb_(String(b.token||'').trim(),String(b.pageName||'').trim());return out_(status_())}
+  if(b.action==='clearFb'){['PAGE_ID','PAGE_TOKEN','PAGE_NAME'].forEach(k=>P.deleteProperty(k));ScriptApp.getProjectTriggers().forEach(t=>ScriptApp.deleteTrigger(t));return out_(status_())}
+  if(b.action==='clearClaude'){P.deleteProperty('CLAUDE_KEY');return out_(status_())}
+  return out_({ok:false,error:'unknown action'})}
+  catch(err){return out_({ok:false,error:String(err.message||err)})}finally{if(lock)lock.releaseLock()}}
 `}
 
-/* --- 設定視窗 --- */
-function fbAutoSetup(){if(!can('info')){toast('請資訊推動組或主管設定');return}
-  const a=fbA();const key=a.key||Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('');
+/* --- 設定視窗（單位主管） --- */
+function fbRk(){return Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('')}
+function fbAutoSetup(){if(ROLE!=='boss'){toast('請單位主管設定');return}
+  const a=fbA();const adm=fbAdm();const conn=fbOn()&&!!adm.key;
+  const key=a.key||fbRk();const admin=adm.key||fbRk();
   const priv=location.origin+location.pathname.replace(/[^/]*$/,'')+'privacy.html';
-  modal(`<h2>設定 FB 粉專自動發文</h2>
-  <p class="mute" style="margin-top:0">只要做一次，大約 30 分鐘。請用<b>粉專管理員</b>的 Facebook 帳號，和要放程式的 Google 帳號操作，建議用電腦。</p>
-  <details class="duty" open><summary><b>第一部分：在 Meta 建立應用程式（約 15 分鐘）</b></summary><ol class="steps">
-  <li>打開 <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a>，用粉專管理員的 FB 帳號登入。第一次用會請你註冊成開發者，照畫面驗證手機即可。</li>
-  <li>按「建立應用程式」。名稱填「花蓮業務中心發文」，聯絡信箱填你的。</li>
-  <li>「使用案例」選<b>「管理粉絲專頁上的所有內容」</b>（英文是 Manage everything on your Page），企業資產組合選「我還不想連結」，一路按下一步到「建立應用程式」。</li>
-  <li>進到應用程式後，左邊「應用程式設定」→「基本資料」：「隱私政策網址」貼上 <code>${esc(priv)}</code>，類別選「商業和網頁」，按「儲存變更」。</li>
-  <li>左邊「使用案例」→「管理粉絲專頁上的所有內容」→「自訂」，確認 <b>pages_manage_posts</b>、<b>pages_read_engagement</b>、<b>pages_show_list</b> 三項都有「新增」。</li>
-  <li>最上面把「應用程式模式」從「開發」切到<b>「上線」</b>（沒切的話，發出去的貼文只有你自己看得到）。</li>
-  </ol></details>
-  <details class="duty"><summary><b>第二部分：拿長期權杖（約 5 分鐘）</b></summary><ol class="steps">
-  <li>打開 <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">圖形 API 測試工具（Graph API Explorer）</a>。</li>
-  <li>右邊「Meta 應用程式」選剛剛建的「花蓮業務中心發文」；「使用者或粉絲專頁」選「使用者權杖」。</li>
-  <li>「權限」加入 <b>pages_manage_posts</b>、<b>pages_read_engagement</b>、<b>pages_show_list</b>，按「Generate Access Token」，跳出視窗時<b>勾選你的粉專</b>並允許。</li>
-  <li>複製上方的「存取權杖」，打開 <a href="https://developers.facebook.com/tools/debug/accesstoken/" target="_blank" rel="noopener">存取權杖偵錯工具</a>，貼上按「偵錯」，再按最下面的<b>「延長存取權杖」</b>，複製新出現的那串長權杖。</li>
-  </ol></details>
-  <details class="duty"><summary><b>第三部分：放進 Google Apps Script（約 10 分鐘）</b></summary><ol class="steps">
-  <li>按下面「複製程式碼」。</li>
-  <li>打開 <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com 新專案</a>，把原本的字全部刪掉，貼上程式碼。</li>
-  <li>找到第 ① 項 <code>const FB_TOKEN='';</code>，把長權杖貼在兩個引號中間，按💾儲存。</li>
+  const st=(ok,t)=>`<span class="tag ${ok?'ok':''}">${ok?'已完成':'未完成'}</span> ${t}`;
+  modal(`<h2>粉專小幫手設定</h2>
+  <p class="mute" style="margin-top:0">分三步，建議用電腦。做完第二步 Alex 就能寫稿；第三步可以之後再做。</p>
+  <details class="duty"${conn?'':' open'}><summary>${st(conn,'<b>第一步：連接你的 Google（約 5 分鐘）</b>')}</summary><ol class="steps">
+  <li>按「複製程式碼」。</li>
+  <li>打開 <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com 新專案</a>，把原本的字全部刪掉，貼上，按💾儲存。專案名稱可以改成「粉專小幫手」。</li>
   <li>右上角「部署」→「新增部署作業」→ 齒輪選「網頁應用程式」。「執行身分」選<b>我</b>，「誰可以存取」選<b>所有人</b>，按「部署」。</li>
-  <li>跳出授權時按「授權存取」→ 選你的帳號；若看到「Google 尚未驗證這個應用程式」，按「進階」→「前往（不安全）」→「允許」。這是你自己的程式，所以 Google 會這樣提醒。</li>
-  <li>複製「網頁應用程式網址」（https://script.google.com/macros/s/…/exec），貼到下面，按「測試並儲存」。成功後 Google 會自動每 15 分鐘檢查一次要發的貼文。</li>
-  </ol></details>
-  <label class="f"><span>粉專名稱（你只管理一個粉專可以留空）</span><input id="fbPage" value="${esc(a.page||'')}"></label>
+  <li>跳出授權時按「授權存取」→ 選你的帳號；看到「Google 尚未驗證這個應用程式」就按「進階」→「前往（不安全）」→「允許」。這是你自己的程式，所以 Google 會這樣提醒。</li>
+  <li>複製「網頁應用程式網址」，貼到下面，按「連接」。</li></ol>
   <div class="bar"><button class="btn gold" id="fbCopy">複製程式碼</button></div>
   <label class="f"><span>網頁應用程式網址</span><input id="fbUrl" value="${esc(a.url)}" placeholder="https://script.google.com/macros/s/…/exec"></label>
-  <p class="mute" style="font-size:12.5px">安全說明：FB 權杖只存在你的 Google Apps Script 裡，不會放到這個網站。只有狀態是「已審核」、沒有禁用詞的貼文才會自動發出。</p>
-  <div class="acts">${fbAutoOn()?'<button class="btn danger-t" id="fbOff">關閉自動發文</button><span class="sp"></span>':''}<button class="btn" data-x="c">取消</button><button class="btn p" id="fbSave">測試並儲存</button></div>`,m=>{
-    m.querySelector('[data-x=c]').onclick=closeModal;
-    m.querySelector('#fbCopy').onclick=()=>copy(fbScript(key,$('#fbPage').value.trim()));
-    const off=m.querySelector('#fbOff');if(off)off.onclick=async()=>{try{await fbCall('queue',{items:[]})}catch(e){}Object.assign(fbA(),{url:'',key:''});FBS.queued=[];save();closeModal();render();toast('已關閉自動發文，Google 裡的待發清單也清空了')};
-    m.querySelector('#fbSave').onclick=async()=>{const url=$('#fbUrl').value.trim();
+  <div class="bar"><button class="btn p" id="fbConn">連接</button></div></details>
+  <details class="duty"${conn&&!a.ai?' open':''}><summary>${st(a.ai,'<b>第二步：讓 Alex、Athena 會寫會審（約 10 分鐘）</b>')}</summary><ol class="steps">
+  <li>打開 <a href="https://platform.claude.com/" target="_blank" rel="noopener">Claude Console（platform.claude.com）</a>，用你的 Email 註冊登入。這和你平常用的 Claude 是分開的帳號。</li>
+  <li>左邊「Billing」（帳單）先儲值 US$5～10，大約可以用好幾個月。建議同時設定每月上限。</li>
+  <li>左邊「API Keys」→「Create Key」，名稱打「花蓮粉專」，複製 sk-ant- 開頭的那串金鑰。</li>
+  <li>貼到下面，按「儲存到 Google」。金鑰只會存在你的 Google，不會存在這個網站。</li></ol>
+  <label class="f"><span>Claude API 金鑰</span><input id="fbCk" type="password" autocomplete="off" placeholder="${a.ai?'已設定（要換才需要重貼）':'sk-ant-…'}"></label>
+  <div class="bar"><button class="btn p" id="fbCkSave">儲存到 Google</button>${a.ai?'<button class="btn danger-t" id="fbCkDel">移除金鑰</button>':''}</div>
+  <p class="mute" style="font-size:12.5px">費用估算：每篇貼文（寫稿＋審稿）大約台幣 1～3 元，一個月約 15 篇，大約台幣幾十元。</p></details>
+  <details class="duty"><summary>${st(!!a.page,'<b>第三步：FB 自動發文（約 20 分鐘，可以之後再做）</b>')}</summary>
+  <p class="mute">用<b>你自己的 Facebook 帳號</b>（粉專管理員）操作。</p><ol class="steps">
+  <li>打開 <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">Meta for Developers</a> 登入。第一次會請你註冊成開發者，照畫面驗證手機即可。</li>
+  <li>按「建立應用程式」，名稱填「花蓮業務中心發文」。「使用案例」選<b>「管理粉絲專頁上的所有內容」</b>（Manage everything on your Page），企業資產組合選「我還不想連結」，一路下一步建立。</li>
+  <li>左邊「應用程式設定」→「基本資料」：「隱私政策網址」貼 <code>${esc(priv)}</code>，類別選「商業和網頁」，儲存。</li>
+  <li>左邊「使用案例」→「管理粉絲專頁上的所有內容」→「自訂」，確認 <b>pages_manage_posts</b>、<b>pages_read_engagement</b>、<b>pages_show_list</b> 都已新增。</li>
+  <li>最上方「應用程式模式」切到<b>「上線」</b>（沒切的話，貼文只有你自己看得到）。</li>
+  <li>打開 <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">圖形 API 測試工具</a>：右邊選這個應用程式、「使用者權杖」，權限加入上面三項，按「Generate Access Token」，勾選你的粉專並允許。</li>
+  <li>複製權杖，打開 <a href="https://developers.facebook.com/tools/debug/accesstoken/" target="_blank" rel="noopener">存取權杖偵錯工具</a>，貼上按「偵錯」，再按最下面的<b>「延長存取權杖」</b>，複製新的長權杖，貼到下面。</li></ol>
+  <label class="f"><span>粉專名稱（只管理一個粉專可以留空）</span><input id="fbPage" value="${esc(a.page||'')}"></label>
+  <label class="f"><span>FB 長期權杖</span><input id="fbTok" type="password" autocomplete="off" placeholder="${a.page?'已連接（要換才需要重貼）':'EAA…'}"></label>
+  <div class="bar"><button class="btn p" id="fbTokSave">連接粉專</button>${a.page?'<button class="btn danger-t" id="fbOff">關閉自動發文</button>':''}</div></details>
+  <p class="mute" style="font-size:12.5px">安全說明：Claude 金鑰和 FB 權杖都只存在你的 Google Apps Script 裡。只有通過 Athena 初審（或你核准）的貼文才會自動發出。</p>
+  <div class="acts"><span class="sp"></span><button class="btn" data-x="c">關閉</button></div>`,m=>{
+    m.querySelector('[data-x=c]').onclick=()=>{closeModal();render()};
+    m.querySelector('#fbCopy').onclick=()=>copy(fbScript(key,admin));
+    const busy=async(btn,fn)=>{btn.disabled=true;const t=btn.textContent;btn.textContent='處理中…';try{await fn()}catch(e){toast(e.message,6000)}finally{btn.disabled=false;btn.textContent=t}};
+    const refresh=j=>{Object.assign(fbA(),{page:j.page||'',ai:!!j.ai});save();closeModal();fbAutoSetup()};
+    m.querySelector('#fbConn').onclick=e=>busy(e.target,async()=>{const url=$('#fbUrl').value.trim();
       if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){toast('網址要像 https://script.google.com/macros/s/…/exec');return}
-      const old={...fbA()};Object.assign(fbA(),{url,key});
-      try{toast('連線測試中…');const j=await fbCall('ping');fbA().page=j.page||'';save();closeModal();log('開啟 FB 自動發文 '+(j.page||''));await fbQueueSync(true);render();toast('已連上粉專「'+(j.page||'')+'」，已審核的貼文會自動發出',5000)}
-      catch(e){Object.assign(fbA(),old);toast(e.message,6000)}}})}
-function delPost(id){confirmBox('確定刪除這則貼文？',()=>{const i=S.info.posts.findIndex(x=>x.id===id);if(i>=0)S.info.posts.splice(i,1);log('刪除貼文');fbAutoKick()})}
+      const old={...fbA()};const oldAdm=fbAdm();Object.assign(fbA(),{url,key});await Prefs.put('_fb_admin',{key:admin});
+      try{const j=await fbCall('ping',null,null,true);log('連接粉專小幫手');toast('已連接你的 Google',3000);refresh(j)}
+      catch(err){Object.assign(fbA(),old);await Prefs.put('_fb_admin',oldAdm);throw err}});
+    m.querySelector('#fbCkSave').onclick=e=>busy(e.target,async()=>{const k=$('#fbCk').value.trim();if(!/^sk-ant-/.test(k)){toast('金鑰要是 sk-ant- 開頭');return}if(!conn){toast('請先完成第一步');return}
+      toast('測試金鑰中…',8000);const j=await fbCall('setClaude',{claudeKey:k},null,true);log('設定 AI 金鑰');toast('金鑰可以用了，Alex 和 Athena 上工！',4000);refresh(j)});
+    const ckd=m.querySelector('#fbCkDel');if(ckd)ckd.onclick=e=>busy(e.target,async()=>{const j=await fbCall('clearClaude',{},null,true);refresh(j)});
+    m.querySelector('#fbTokSave').onclick=e=>busy(e.target,async()=>{const t=$('#fbTok').value.trim();if(t.length<30){toast('請貼上完整的長權杖');return}if(!conn){toast('請先完成第一步');return}
+      const j=await fbCall('setFb',{token:t,pageName:$('#fbPage').value.trim()},null,true);log('連接 FB 粉專 '+j.page);toast('已連上粉專「'+j.page+'」',4000);refresh(j);fbQueueSync(true)});
+    const off=m.querySelector('#fbOff');if(off)off.onclick=e=>busy(e.target,async()=>{await fbCall('queue',{items:[]});const j=await fbCall('clearFb',{},null,true);FBS.queued=[];toast('已關閉自動發文');refresh(j)});
+  })}
