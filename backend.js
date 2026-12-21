@@ -46,6 +46,7 @@ function toRecords(S){
   for(const e of S.event.events||[]){if(!e.id)e.id=uid();add('event',e.id,e.g||null,omit(e,['regs','claims']));
     for(const r of e.regs||[]){if(!r.id)r.id=uid();add('reg',r.id,e.g||null,{...r,event_id:e.id})}
     for(const c of e.claims||[]){if(!c.id)c.id=uid();add('claim',c.id,e.g||null,{...c,event_id:e.id})}}
+  for(const c of (S.org&&S.org.claims)||[]){if(!c.id)c.id=uid();add('claim',c.id,'org',{...c,event_id:''})}
   return m}
 function fromRecords(rows){
   const S=blank();S.ver=2;const by={};for(const r of rows)(by[r.kind]=by[r.kind]||[]).push(r);
@@ -57,7 +58,8 @@ function fromRecords(rows){
   S.roster=sortT(by['person']||[]).map(r=>({...r.data,id:r.id,...(pii[r.id]?{...pii[r.id],_pii:1}:{})}));
   const regs={},claims={};
   for(const r of sortT(by['reg']||[])){const x={...r.data,id:r.id,_by:r.created_by};(regs[x.event_id]=regs[x.event_id]||[]).push(x);delete x.event_id}
-  for(const r of sortT(by['claim']||[])){const x={...r.data,id:r.id};(claims[x.event_id]=claims[x.event_id]||[]).push(x);delete x.event_id}
+  S.org.claims=[];
+  for(const r of sortT(by['claim']||[])){const x={...r.data,id:r.id};if(!x.event_id){delete x.event_id;S.org.claims.push(x);continue}(claims[x.event_id]=claims[x.event_id]||[]).push(x);delete x.event_id}
   S.event.events=sortT(by['event']||[]).map(r=>({...r.data,id:r.id,regs:regs[r.id]||[],claims:claims[r.id]||[]}));
   return migrate(S)}
 
