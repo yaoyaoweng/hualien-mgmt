@@ -6,7 +6,8 @@
    - 素材放在 office/；之後的第一人稱室內照填進 interior 欄位即可替換，不必改程式。 */
 "use strict";
 
-const VO_IMG='office/overview.webp', VO_IMG_SM='office/overview-sm.webp', VO_W=1672, VO_H=941;
+/* 手機也用原圖：縮圖在高解析手機上會被放大變糊。之後有多尺寸素材時改成 srcset */
+const VO_IMG='office/overview.webp', VO_IMG_SM=VO_IMG, VO_W=1672, VO_H=941;
 
 /* 房間設定：x、y 取自素材包 rooms.json（全景圖的百分比座標，圖片不可裁切）
    slot：對應 personas.js 的幕僚槽位；acts：[按鈕名稱, 路由, TAB 鍵, TAB 值, 額外條件]；plan：尚未開發的功能（只顯示，不可點） */
@@ -108,7 +109,7 @@ function voSub(r){return r.slot||r.id==='my-office'?r.name:r.en}
 function voOpen(id){const r=VO_ROOM[id];if(!r)return;const st=r.slot?voStatus(r.slot):null;const{ok,hid}=voActs(r);
   const note=id==='my-office'?((Prefs.get('myoffice')||{}).note||''):null;
   modal(`<div class="vo-rm" style="--ac:${r.accent}">
-    <div class="vo-rm-img"><img src="${r.interior||r.img}" alt="${esc(r.name)}" loading="lazy"><span class="vo-rm-en">${esc(r.en)}</span></div>
+    <div class="vo-rm-img"><img src="${r.interior||r.img}" alt="${esc(r.name)}" onload="voFitImg(this)"><span class="vo-rm-en">${esc(r.en)}</span></div>
     <div class="vo-rm-h">${voHead(r,52)}<div class="grow"><div class="vo-rm-t">${esc(voTitle(r))}</div><div class="mute">${esc(r.slot?(r.slot==='athena'?'秘書長・':GUI[r.slot].short+'・')+r.name:r.name)}</div></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}</div>
     <div class="vo-rm-s">${voSummary(r).map(s=>`<div>${esc(s)}</div>`).join('')}</div>
     ${ok.length?`<div class="vo-rm-k">功能入口</div><div class="vo-acts">${ok.map(([l,ro,tk,tv])=>`<button class="btn" onclick="voGo('${ro}',${tk?`'${tk}'`:'null'},${tv?`'${esc(tv)}'`:'null'})">${esc(l)}${I('right',14)}</button>`).join('')}</div>`:''}
@@ -116,6 +117,8 @@ function voOpen(id){const r=VO_ROOM[id];if(!r)return;const st=r.slot?voStatus(r.
     ${note!==null?`<div class="vo-rm-k">我的筆記</div><textarea id="vo_note" rows="3" placeholder="只有你自己看得到">${esc(note)}</textarea><div style="margin-top:6px"><button class="btn sm" onclick="voSaveNote()">儲存筆記</button></div>`:''}
     ${r.plan.length?`<div class="vo-rm-k">規劃中</div><div class="vo-plan">${r.plan.map(p=>`<span class="tag">${esc(p)}</span>`).join('')}</div>`:''}
     <div class="acts"><button class="btn" onclick="closeModal()">返回辦公室</button></div></div>`,m=>m.querySelector('.modal').classList.add('vo-modal'))}
+/* 低解析圖最多放大 1.4 倍，高清室內圖則會自然填滿 */
+function voFitImg(im){im.style.width=Math.round(im.naturalWidth*1.4)+'px'}
 async function voSaveNote(){const v=$('#vo_note').value;try{await Prefs.put('myoffice',{...(Prefs.get('myoffice')||{}),note:v});toast('已儲存')}catch(e){toast(e.message)}}
 
 /* ---------- 畫面 ---------- */
