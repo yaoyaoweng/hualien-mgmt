@@ -228,13 +228,13 @@ function vCal(){const m=TAB.calM||ym();const t=today();const dim=new Date(+m.sli
   return h}
 function groupCard(k,span){const t=today(),m=ym();const p=persona(k);const lead=ROLE==='boss'||!!GROUPS[ROLE];
   const ts=S.tasks.filter(x=>x.group===k&&x.status!=='完成');const od=ts.filter(x=>x.due&&x.due<t).length;
-  const desc={edu:'月課表、主持記錄抽籤、值星、講師時數',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'一三五發文排程、文案、禁用詞檢查',fin:'公積金、營運基金收支帳、月報年報、收費對帳'}[k];
+  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'一三五發文排程、文案、禁用詞檢查',fin:'公積金、營運基金收支帳、月報年報、收費對帳'}[k];
   let foot='';
   if(k==='edu'){const nx=S.edu.courses.filter(c=>c.date>=t&&c.status!=='已取消').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];foot=nx?`下一堂 ${fmtShort(nx.date)} ${nx.topic}`:'尚未排下一堂課'}
   if(k==='org'){const pl=S.event.events.filter(e=>['org','biz'].includes(e.g)&&['規劃中','待主管核准'].includes(e.st)).length;foot=`增員追蹤 ${S.org.recruits.length} 人${pl?`・企劃待處理 ${pl}`:''}`}
   if(k==='info'){const ws=weekStart(t),we=addDays(ws,6);const wp=S.info.posts.filter(x=>x.date>=ws&&x.date<=we&&x.status!=='取消');foot=`本週發文 ${wp.filter(x=>x.status==='已發文').length} / ${wp.length}`}
   const badge=lead&&ts.length?`${ts.length} 件待辦`:'';
-  if(k==='biz'){const b=S.biz.months[m]||{};return`<a class="gc dark ${span}" onclick="go('biz')"><div class="gc-top">${avatar(k,44,'ring-g')}${b.st?`<span class="pill d">${esc(b.st==='已公布'?'本月已公布':'榮耀榜'+b.st)}</span>`:badge?`<span class="pill d">${badge}</span>`:''}</div><div><div class="gc-t">${GUI[k].short}</div><div class="gc-p">${esc(p.name)}</div></div><div class="gc-d">${desc}</div></a>`}
+  if(k==='biz'){const b=S.biz.months[m]||{};foot=b.st?(b.st==='已公布'?'本月榮耀榜已公布':'榮耀榜'+b.st):'本月榮耀榜尚未公布'}
   if(k==='fin'){const bal=f=>(+S.fin.opening[f]||0)+S.fin.entries.filter(e=>e.fund===f).reduce((s,e)=>s+(e.type==='收入'?1:-1)*(+e.amount||0),0);
     return`<a class="gc strip ${span}" style="--gc:${SLOT[k].color};--gl:${SLOT[k].light}" onclick="go('fin')">${avatar(k,44)}<div class="grow"><div class="gc-t">${GUI[k].short} <span class="mute" style="font-weight:400">${esc(p.name)}</span></div><div class="mute">${desc}</div></div><div class="num"><small>公積金結餘</small><b>$ ${money(bal('公積金'))}</b></div><div class="num bl"><small>營運基金結餘</small><b>$ ${money(bal('營運基金'))}</b></div></a>`}
   return`<a class="gc ${span}" style="--gc:${SLOT[k].color};--gl:${SLOT[k].light}" onclick="go('${k}')"><div class="gc-top">${avatar(k,44)}${badge?`<span class="pill" ${od?'style="background:#F3E3E5;color:#793E49"':''}>${od?'逾期 '+od:badge}</span>`:''}</div><div><div class="gc-t">${GUI[k].short}</div><div class="gc-p">${esc(p.name)}</div></div><div class="gc-d">${desc}</div><div class="gc-f">${esc(foot)}</div></a>`}
