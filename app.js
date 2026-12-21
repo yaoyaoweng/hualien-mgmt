@@ -331,7 +331,7 @@ function batchRoster(){modal(`<h2>批次貼上名冊</h2><p class="mute">一行�
 /* ========== 教育訓練組 ========== */
 function vEdu(){
   const ed=can('edu');const lead=ROLE==='boss'||!!GROUPS[ROLE];
-  const list0=[['courses','月課表'],['line','LINE 通知'],['plan','年度預排'],['draw','主持／記錄'],['duty','值星表'],...(lead?[['hours','講師時數']]:[]),['reg','課程報名'],['calset','課表設定']];
+  const list0=[['courses','月課表'],['line','LINE 通知'],['plan','年度預排'],['draw','主持／記錄'],['duty','值星表'],...(lead?[['hours','授課時數認證']]:[]),['reg','課程報名'],['calset','課表設定']];
   const tab=list0.some(x=>x[0]===TAB.edu)?TAB.edu:'courses';TAB.edu=tab;
   let h=personaHead('edu')+lockNote('edu')+tabs('edu',list0,'courses');
   if(tab==='courses'||tab==='line'){
@@ -349,12 +349,7 @@ function vEdu(){
     h+=table(['日期','類別','擔任','鎖定','完成',''],rows.map(r=>[fmtD(r.date),r.type==='主持'?'<span class="tag">主持</span>':'<span class="tag gold">記錄</span>',`<b>${esc(r.name||'—')}</b>${r.name&&ed?` <span class="mute">(${cnt[r.name]})</span>`:''}`,ed?`<input type="checkbox" class="cb" aria-label="鎖定" ${r.lock?'checked':''} onchange="drawLock('${r.id}',this.checked)">`:(r.lock?'鎖定':''),ed?`<input type="checkbox" class="cb" aria-label="完成" ${r.done?'checked':''} onchange="drawDone('${r.id}',this.checked)">`:(r.done?'✓':''),ed&&!r.lock?`<button class="btn sm" onclick="redraw('${r.id}')">重抽</button> <button class="btn sm" onclick="drawPick('${r.id}')">指定</button>`:'']),'還沒有抽籤');
   }
   if(tab==='duty')h+=dutyView(ed);
-  if(tab==='hours'){
-    const y=TAB.eduY||String(new Date().getFullYear());const map={};S.edu.courses.filter(c=>c.date.startsWith(y)&&c.teacher&&c.status!=='已取消').forEach(c=>{const k=c.teacher;map[k]=map[k]||{n:0,h:0};map[k].n++;map[k].h+=+c.hours||0});
-    const rows=Object.entries(map).sort((a,b)=>b[1].h-a[1].h);window._hrs=rows;
-    h+=`<div class="bar">年度 <input type="number" style="width:90px" value="${y}" onchange="TAB.eduY=this.value;render()"><span class="sp"></span><span class="mute">已取消的課程不列入</span><button class="btn" onclick="csv('講師時數_${y}.csv',['講師','堂數','時數'],window._hrs.map(([k,v])=>[k,v.n,v.h]))">匯出 Excel</button></div>`;
-    h+=table(['講師','#堂數','#時數','證明'],rows.map(([k,v],i)=>[`<b>${esc(k)}</b>`,v.n,v.h,`<button class="btn sm" onclick="printCert(window._hrs[${i}][0],'${y}')">列印時數證明</button>`]),'這一年還沒有課程紀錄');
-  }
+  if(tab==='hours')h+=certView(ed);
   if(tab==='calset')h+=calSettings(ed);
   if(tab==='reg'){h+=`<div class="note">課程報名和活動共用同一套報名系統。在這裡開的課，主辦組別會是教育訓練組。Google 試算表同步：<b>尚未串接</b>。</div>`+eventList('edu')}
   return h}
