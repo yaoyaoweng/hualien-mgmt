@@ -34,7 +34,7 @@ function selfPic(cls,style=''){const u=Portraits.urls[SELF];return u?`<img class
 function shade(hex,p){const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(v+(p/100)*255)));return'#'+[f(r),f(g),f(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function slotOfGroup(g){return g||'athena'}
 
-/* 匯入人物包（.json）：{app:'hl-mgmt',type:'personas',personas:{slot:{...}},portraits:{slot:'base64'},poses:{slot:{stand:{...}}}}，三個部分都可以只給一部分；slot 用 self 代表使用者自己 */
+/* 匯入人物包（.json）：{app:'hl-mgmt',type:'personas',personas:{slot:{...}},portraits:{slot:'base64'},poses:{slot:{stand:{...}}},full:{slot:{group:{...},solo:{...}}}}，四個部分都可以只給一部分；slot 用 self 代表使用者自己 */
 async function importPersonaPack(p){
   if(p.app!=='hl-mgmt'||p.type!=='personas')throw new Error('這不是幕僚人物包');
   let n=0;for(const s of PEOPLE){const d=p.personas&&p.personas[s];const pic=p.portraits&&p.portraits[s];if(!d&&!pic)continue;
@@ -42,9 +42,10 @@ async function importPersonaPack(p){
     if(pic){await Portraits.put(s,new Blob([unb64(pic)],{type:'image/jpeg'}));val.portrait='own'}
     await Prefs.put(s,val);n++}
   if(p.poses)n=Math.max(n,await Poses.putAll(p.poses)); // 虛擬辦公室的人物動作圖（只存本人的私人空間）
+  if(p.full)n=Math.max(n,await Full.putAll(p.full)); // 幕僚團隊頁的高清全身圖（同樣只存本人的私人空間）
   return n}
-async function exportPersonaPack(){const out={app:'hl-mgmt',type:'personas',ver:VER,at:new Date().toISOString(),personas:{},portraits:{},poses:{}};
-  for(const s of PEOPLE){const d=Prefs.get(s);if(d)out.personas[s]=d;let b=null;try{b=await IDB.get(Portraits.key(s))}catch(e){}if(b)out.portraits[s]=b64(new Uint8Array(await b.arrayBuffer()));try{const q=await Poses.raw(s);if(q)out.poses[s]=q}catch(e){}}
+async function exportPersonaPack(){const out={app:'hl-mgmt',type:'personas',ver:VER,at:new Date().toISOString(),personas:{},portraits:{},poses:{},full:{}};
+  for(const s of PEOPLE){const d=Prefs.get(s);if(d)out.personas[s]=d;let b=null;try{b=await IDB.get(Portraits.key(s))}catch(e){}if(b)out.portraits[s]=b64(new Uint8Array(await b.arrayBuffer()));try{const q=await Poses.raw(s);if(q)out.poses[s]=q}catch(e){}try{const q=await Full.raw(s);if(q)out.full[s]=q}catch(e){}}
   dl('我的幕僚_人物包.json',JSON.stringify(out),'application/json')}
 /* 上傳肖像：裁成正方形 640px、轉 JPG，避免手機大圖 */
 async function normalizePortrait(file){

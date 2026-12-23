@@ -40,7 +40,7 @@ const VO_ROOMS=[
     acts:[],
     plan:['背景音樂','團隊交流']},
   {id:'reception',name:'接待大廳',en:'Reception',slot:null,accent:'#C6AF89',x:51.435,y:80.765,lx:50.9,ly:84.6,interior:'office/v2/rooms/reception.webp',thumb:'office/v2/rooms/reception-640.webp',
-    acts:[['工作模式首頁','dash'],['公告','boss','boss','ann',()=>ROLE==='boss'],['活動與課程報名','event'],['行事曆','cal'],['人員名冊','roster']],
+    acts:[['工作模式首頁','dash'],['公告','boss','boss','ann',()=>ROLE==='boss'],['活動與課程報名','event'],['行事曆','cal'],['人員名冊','roster'],['幕僚團隊','crew']],
     plan:[]},
   {id:'hall-of-fame',name:'團隊榮耀展示廊',en:'Hall of Fame',slot:null,accent:'#793E49',x:75.359,y:78.64,lx:77,ly:69.7,interior:'office/v2/rooms/hall-of-fame.webp',thumb:'office/v2/rooms/hall-of-fame-640.webp',
     acts:[['三強三傑榮耀榜','biz','biz','honor']],
