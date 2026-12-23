@@ -1,10 +1,11 @@
 /* ========== 3D 虛擬辦公室：畫面、操作、人物行程 ==========
    資料與權限一律用 office.js 的 voWork()／voSummary()／voOpen()，這裡不另外讀寫資料。
-   頭上的文字與房間螢幕＝系統真實紀錄；人物在哪裡走動＝情境動畫（依有沒有待辦決定坐著工作或走動）。 */
+   名牌上的狀態與房間螢幕＝系統真實紀錄；走動和對話＝情境動畫（依有沒有待辦決定坐著工作或走動，對話內容在 talk.js）。 */
 import * as T from './three.office.min.js';
 import {buildWorld,NAV,ROOM,BOUND} from './world.js';
 import {makeLights} from './light.js';
 import {makePerson} from './people.js';
+import {Talk} from './talk.js';
 const PI=Math.PI,{clamp,lerp}=T.MathUtils,rand=(a,b)=>a+Math.random()*(b-a),pick=L=>L[Math.floor(Math.random()*L.length)];
 const lite=()=>matchMedia('(max-width:820px),(pointer:coarse)').matches;
 
@@ -52,7 +53,8 @@ function create(){
   const busyKind=k=>k==='over'||k==='back'||k==='busy';
   const taken=s=>all.some(p=>p.spot===s);
   const deskOf=s=>SPOT[s].desk;
-  const next=p=>{const k=p.work.kind,S0=SPOT[p.slot],r=Math.random(),atDesk=p.spot===S0.desk;
+  const next=p=>{if(p.back){p.back=false;p.until=clock+rand(16,34);if(!taken(deskOf(p.slot)))return goSpot(p,deskOf(p.slot))} // 找同事講完話就回座位
+    const k=p.work.kind,S0=SPOT[p.slot],r=Math.random(),atDesk=p.spot===S0.desk;
     if(k==='review'&&p.slot!=='athena'&&atDesk&&r<.45){p.until=clock+rand(12,18);const s=[5.6,-6,PI+.3,'stand','read'];if(!all.some(q=>q!==p&&Math.hypot(q.x-5.6,q.z+6)<1.2))return goSpot(p,s,true)} // 拿文件去秘書長辦公室等核可
     if(busyKind(k)||k==='review'){if(!atDesk){p.until=clock+rand(40,75);return goSpot(p,S0.desk,p.act==='read')}p.until=clock+rand(12,20);const L=S0.room.filter(s=>!taken(s));return L.length&&r<.6&&goSpot(p,pick(L),true)}
     if(!atDesk&&r<.5&&!taken(S0.desk)){p.until=clock+rand(24,44);return goSpot(p,S0.desk)}
@@ -61,21 +63,46 @@ function create(){
     if(motion())free.slice().sort(()=>Math.random()-.5).slice(0,Math.max(0,free.length-2)).forEach((s,i)=>{if(i===0){P[s].until=.6;return}const L=(i%2?SHARED:SPOT[s].room).filter(q=>!taken(q));place(P[s],pick(L));P[s].until=rand(8,24)});
     place(P.me,[-4.1,-9.2,0,'sit','type'])};
   const motion=()=>VoScene.motion();
-  const direct=dt=>{let walking=slots.filter(s=>P[s].path||P[s].slide).length;for(const s of slots){const p=P[s];if(p.path||p.slide)continue;if(clock>p.until){if(walking>=3){p.until=clock+rand(2,5);continue}next(p);if(p.path||p.slide)walking++}}
-    for(const s of slots){const p=P[s];p.lookAt=null;if(p.path)continue;let best=2.3;for(const q of all){if(q===p||(p.act==='type'&&q!==P.me))continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<best&&(q===P.me||p.act==='talk'||p.act==='cup')){best=d;p.lookAt=q}}
-      const near=p.lookAt===P.me&&(walk||P.me.path);if(near&&!p.greet&&p.act!=='type'){p.greet=clock+2.4;p.keep=p.act;p.act='wave'}if(p.greet&&clock>p.greet&&p.act==='wave')p.act=p.keep;if(p.greet&&!near&&clock>p.greet+6)p.greet=0}};
-  const settle=()=>{for(const s of slots)if(P[s].spot!==SPOT[s].desk||P[s].path||P[s].slide)place(P[s],SPOT[s].desk);for(const p of all)p.pose(.6)};
+  const direct=dt=>{let walking=slots.filter(s=>P[s].path||P[s].slide).length;for(const s of slots){const p=P[s];if(p.path||p.slide||p.chat)continue;if(clock>p.until){if(walking>=3){p.until=clock+rand(2,5);continue}next(p);if(p.path||p.slide)walking++}}
+    for(const s of slots){const p=P[s];p.lookAt=null;if(p.path)continue;if(p.chat){if(p.chat.i>=0)p.lookAt=p.chat.a===p?p.chat.b:p.chat.a;continue}let best=2.3;for(const q of all){if(q===p||(p.act==='type'&&q!==P.me))continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<best&&(q===P.me||p.act==='talk'||p.act==='cup')){best=d;p.lookAt=q}}
+      const near=p.lookAt===P.me&&(walk||P.me.path);if(near&&!p.greet){p.greet=clock+2.4;speak(p,Talk.hello(X?X.tod:'day'));if(p.act!=='type'){p.keep=p.act;p.act='wave'}}if(p.greet&&clock>p.greet&&p.act==='wave')p.act=p.keep;if(p.greet&&!near&&clock>p.greet+6)p.greet=0}};
+  /* ---------- 日常對話：同一時間只有一組，一次只有一個人開口 ---------- */
+  let chat=null,chatAt=rand(3,5),soloAt=rand(9,14);
+  const speak=(p,t)=>{p.say=t;p.sayT=clock+1.5+t.length*.15;bubble(p.slot)},hush=p=>{if(p.say){p.say='';bubble(p.slot)}};
+  const roomOf=(x,z)=>Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return x>q[0]&&x<q[2]&&z>q[1]&&z<q[3]});
+  /* 同事座位旁邊、看得到對方臉的空位 */
+  const beside=h=>{let best=null,bs=9;const rm=roomOf(h.x,h.z);for(let i=0;i<24;i++)for(const r of[1.3,1.55,1.8]){const a=i*PI/12,x=h.x+Math.sin(a)*r,z=h.z+Math.cos(a)*r;if(!NAV.free(x,z)||roomOf(x,z)!==rm||all.some(q=>q!==h&&Math.hypot(q.x-x,q.z-z)<.8))continue;const d=h.sitT?Math.abs(Math.atan2(Math.sin(a-h.yaw),Math.cos(a-h.yaw))):.5;if(d>1.45)continue;const k=Math.max(0,d-.7)*2+Math.max(0,.5-d)+(r-1.3);if(k<bs){bs=k;best=[x,z,a+PI,'stand','idle']}}return best};
+  const endChat=()=>{const c=chat;chat=null;chatAt=clock+rand(2,6);if(!c)return;for(const p of[c.a,c.b]){p.chat=null;hush(p);if(c.i>=0)p.act=p.keep2;p.until=Math.max(p.until,clock+3)}if(c.visit){c.a.back=true;c.a.act='idle';c.a.until=clock+rand(.8,2);c.a.went=clock+rand(35,70)}};
+  const plan=()=>{const L=slots.map(s=>P[s]).filter(p=>!p.path&&!p.slide&&!p.greet&&!p.back&&!p.say),duo=[];
+    for(const a of L)for(const b of L)if(a!==b&&a.act!=='type'&&b.act!=='type'&&a.act!=='phone'&&b.act!=='phone'&&Math.hypot(a.x-b.x,a.z-b.z)<2.5&&roomOf(a.x,a.z)===roomOf(b.x,b.z))duo.push([a,b]);
+    if(duo.length&&Math.random()<.75){const[a,b]=pick(duo);return{a,b,lines:Talk.casual(X.tod),i:-1}}
+    if(slots.filter(s=>P[s].path||P[s].slide).length>2)return null;
+    const seat=L.filter(p=>p.spot===deskOf(p.slot)?p.sit>.9:p.act==='cup'||p.act==='talk'||p.act==='idle');if(!seat.length)return null; // 在座位上的談工作，在休憩區的就閒聊
+    const zoom=cam.position.distanceTo(ctl.target)<16,far=p=>Math.hypot(p.x-ctl.target.x,p.z-ctl.target.z);
+    const b=zoom&&Math.random()<.7?seat.slice().sort((p,q)=>far(p)-far(q))[0]:pick(seat),C=L.filter(p=>p!==b&&clock>(p.went||0));if(!C.length)return null;
+    const wait=C.filter(p=>p.work.kind==='review'),near=C.slice().sort((p,q)=>Math.hypot(p.x-b.x,p.z-b.z)-Math.hypot(q.x-b.x,q.z-b.z)).slice(0,3),a=b.slot==='athena'&&wait.length?pick(wait):pick(near),s=beside(b);if(!s||!NAV.path(a.x,a.z,s[0],s[1]))return null;
+    const rest=b.spot!==deskOf(b.slot);if(rest)s[4]='cup';goSpot(a,s,!rest&&Math.random()<.5);return{a,b,visit:true,rest,lines:rest?Talk.casual(X.tod):Talk.work(a.slot,b.slot,a.work.kind,b.work.kind),i:-1,limit:clock+45}};
+  const talk=()=>{for(const s of slots)if(P[s].say&&clock>P[s].sayT)hush(P[s]);
+    if(!chat){if(clock>chatAt){chat=plan();if(chat)chat.a.chat=chat.b.chat=chat;else chatAt=clock+rand(1.5,3)}}
+    else{const c=chat;if(c.i<0){if(c.a.path||c.a.slide){if(clock>c.limit)endChat();return}for(const s of slots)hush(P[s]);for(const p of[c.a,c.b]){p.keep2=p.act;const o=p===c.a?c.b:c.a;if(!p.sitT)p.yawT=Math.atan2(o.x-p.x,o.z-p.z)}c.t=clock+.6;c.i=0} // 站著的人轉身面對對方
+      else if(clock>c.t){if(c.i>=c.lines.length)return endChat();const me2=c.i%2?c.b:c.a,o=c.i%2?c.a:c.b;speak(me2,c.lines[c.i++]);c.t=me2.sayT+.35;
+        for(const p of[me2,o])p.act=p.keep2==='cup'?'cup':p===me2?'talk':p.keep2==='read'?'read':'idle'}}
+    if(clock>soloAt){soloAt=clock+rand(8,15);if((!chat||chat.i<0)&&!slots.some(s=>P[s].say)){const L=slots.map(s=>P[s]).filter(p=>!p.chat&&!p.path&&!p.slide&&!p.greet&&(p.act==='type'||p.act==='phone'));if(L.length){const p=pick(L);speak(p,Talk.solo(p.slot,p.act))}}}};
+  const settle=()=>{endChat();for(const s of slots){hush(P[s]);P[s].back=false}for(const s of slots)if(P[s].spot!==SPOT[s].desk||P[s].path||P[s].slide)place(P[s],SPOT[s].desk);for(const p of all)p.pose(.6)};
   const slides=dt=>{for(const p of all){const s=p.slide;if(!s)continue;s.k=Math.min(1,s.k+dt/.7);const e=s.k*s.k*(3-2*s.k);p.x=lerp(s.x0,s.x,e);p.z=lerp(s.z0,s.z,e);if(s.k>=1){p.slide=null;s.then&&s.then()}}};
 
   /* ---------- 標籤 ---------- */
   const tag=(cls,html,on)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.innerHTML=html;b.onclick=on;lay.append(b);return b};
   const rl={},pl={};for(const r of VO_ROOMS)rl[r.id]=tag('v3-r','',()=>openRoom(r.id));for(const s of slots)pl[s]=tag('v3-p','',()=>openPerson(s));
+  /* 開口時名牌暫時換成對話泡泡，說完換回名字與狀態 */
+  const bubble=s=>{const e=pl[s],t=P[s].say||'';e.classList.toggle('say',!!t);let q=e.querySelector('q');if(t){if(!q){q=document.createElement('q');e.append(q)}q.textContent=t}else if(q)q.remove();e._w=e.offsetWidth;dirty=true};
   const v=new T.Vector3();const put=(e,x,y,z,show)=>{v.set(x,y,z).project(cam);const on=show&&v.z<1&&Math.abs(v.x)<1.05&&v.y<1.05&&v.y>-1.05;if(e._on!==on){e._on=on;e.style.display=on?'':'none'}if(on){const hw=(e._w||60)/2+6,px=Math.round(clamp((v.x+1)*w/2,hw,w-hw)*10)/10,py=Math.round((1-v.y)*h*5)/10;e.style.transform=`translate(${px}px,${py}px) translate(-50%,-100%)`;e._x=px;e._y=py;e._z=v.z}};
   const labels=()=>{const D=cam.position.distanceTo(ctl.target),near=D<16,far=D>home().d*.8;lay.classList.toggle('near',near);lay.classList.toggle('far',far);
     for(const r of VO_ROOMS){const L=ROOM[r.id].label;put(rl[r.id],L[0],L[1],L[2],!walk&&(!near||focus===r.id))}
     const T0=slots.map(s=>{const p=P[s];put(pl[s],p.x,lerp(p.H+.22,p.H-.28,p.sit),p.z,true);return pl[s]}).filter(e=>e._on).sort((a,b)=>b._y-a._y);
     // 兩個名牌太近時，後面那個往上讓開
-    T0.forEach((e,i)=>{let up=0;for(let j=0;j<i;j++){const o=T0[j],hw=((o._w||90)+(e._w||90))/2;if(Math.abs(o._x-e._x)<hw&&Math.abs(o._y-o._u-(e._y-up))<34)up=e._y-(o._y-o._u)+36}e._u=up;if(up)e.style.transform=`translate(${e._x}px,${e._y-up}px) translate(-50%,-100%)`;e.style.zIndex=String(Math.round((1-e._z)*1e4))});
+    T0.forEach((e,i)=>{let up=0;for(let j=0;j<i;j++){const o=T0[j],hw=((o._w||90)+(e._w||90))/2;if(Math.abs(o._x-e._x)<hw&&Math.abs(o._y-o._u-(e._y-up))<34)up=e._y-(o._y-o._u)+36}if(e._y-up<92&&e._x+(e._w||90)/2>w-250&&P[slots.find(s=>pl[s]===e)].say)up=e._y-92; // 對話泡泡不躲到右上角按鈕底下
+      e._u=up;if(up)e.style.transform=`translate(${e._x}px,${e._y-up}px) translate(-50%,-100%)`;e.style.zIndex=String(Math.round((1-e._z)*1e4))});
     // 房間名牌被人物名牌蓋住時，先上下挪一點；挪不開才收起來（人物名牌已看得出是哪一間）
     const near2=(a,b)=>Math.abs(a._x-b._x)<((a._w||90)+(b._w||60))/2-4;
     for(const k in rl){const e=rl[k];if(!e._on)continue;const H=e._h||24,free=dy=>{const y=e._y+dy;return !T0.some(o=>near2(o,e)&&o._y-o._u>y-H&&y>o._y-o._u-36)&&(!dy||!Object.values(rl).some(o=>o!==e&&o._on&&near2(o,e)&&Math.abs((o._dy||0)+o._y-y)<H))};
@@ -98,7 +125,7 @@ function create(){
   /* ---------- 資料更新 ---------- */
   let sig='';
   const sync=()=>{light.set(VO_EXT.tod());const g=JSON.stringify([slots.map(s=>[voWork(s),pName(s),Portraits.urls[s]]),VO_ROOMS.map(r=>[voSummary(r),voBadge(r),voTitle(r)]),today()]);if(g===sig)return;const first=!sig;sig=g;
-    for(const s of slots){const k=P[s].work=voWork(s),i=k.list[0];pl[s].style.setProperty('--k',i?COLOR[k.kind]:'transparent');pl[s].innerHTML=`${avatar(s,24)}<span><b>${esc(pName(s))}</b>${i?`<small><i style="background:${COLOR[k.kind]}"></i>${esc(i.tag)}<em>：${esc(cut(i.text,15))}</em></small>`:''}</span>`;pl[s]._w=0;pl[s].setAttribute('aria-label',pName(s)+(i?'，'+i.tag+'：'+i.text:''))}
+    for(const s of slots){const k=P[s].work=voWork(s),i=k.list[0];pl[s].style.setProperty('--c',SLOT[s].color);pl[s].style.setProperty('--k',i?COLOR[k.kind]:'transparent');pl[s].innerHTML=`${avatar(s,24)}<span><b>${esc(pName(s))}</b>${i?`<small><i style="background:${COLOR[k.kind]}"></i>${esc(voShort(s))}</small>`:''}</span>`;pl[s].title=i?i.tag+'：'+i.text:'';bubble(s);pl[s].setAttribute('aria-label',pName(s)+(i?'，'+i.tag+'：'+i.text:''))}
     for(const r of VO_ROOMS){const b=voBadge(r);rl[r.id].innerHTML=`<i style="background:${r.accent}"></i><span>${esc(r.id==='my-office'?voTitle(r):r.name)}<em>${esc(r.en)}</em></span>${b?`<span class="vo-bd">${b}</span>`:''}`}
     W.screens.forEach(draw);if(first){start();setLook((Prefs.get('_prefs')||{}).voMe||(Prefs.get(SELF)||{}).look3d)}if(focus)info(focus);requestAnimationFrame(()=>{for(const s of slots)pl[s]._w=pl[s].offsetWidth;for(const k in rl){rl[k]._w=rl[k].offsetWidth;rl[k]._h=rl[k].offsetHeight}dirty=true});dirty=true};
   document.fonts&&document.fonts.ready.then(()=>{W.screens.forEach(draw);dirty=true});
@@ -111,7 +138,7 @@ function create(){
     card.hidden=false;card.querySelector('.v3-x').onclick=()=>{close();if(!walk)goView(home())};card.querySelectorAll('.v3-ca button').forEach(b=>b.onclick=()=>{if(b.dataset.i==='more')voOpen(id);else{const[,ro,tk,tv]=ok[+b.dataset.i];voGo(ro,tk,tv)}});dirty=true};
   const close=()=>{focus=null;card.hidden=true;dirty=true};
   const openRoom=id=>{info(id);if(walk)return;const[x,y,z,d]=ROOM[id].view;goView({t:new T.Vector3(x,y,z+(w/h<1.2?.6:0)),d:d*(w/h>1.2?1:1.25),p:.88,a:x*-.018})};
-  const openPerson=s=>{const p=P[s],r=VO_ROOMS.find(r=>r.slot===s);info(r.id);if(!walk)goView({t:new T.Vector3(p.x,1,p.z),d:w/h>1.2?7.5:9,p:1,a:clamp(p.sit>.5?Math.sin(p.yaw)*.75:0,-.9,.9)});if(p.act!=='type'&&!p.path){p.keep=p.act;p.act='wave';p.greet=clock+2.2}};
+  const openPerson=s=>{const p=P[s],r=VO_ROOMS.find(r=>r.slot===s);info(r.id);if(!walk)goView({t:new T.Vector3(p.x,1,p.z),d:w/h>1.2?7.5:9,p:1,a:clamp(p.sit>.5?Math.sin(p.yaw)*.75:0,-.9,.9)});if(motion()&&!p.chat&&!p.path&&!p.slide){speak(p,Talk.hello(X.tod));if(p.act!=='type'&&p.act!=='wave'){p.keep=p.act;p.act='wave';p.greet=clock+2.2}}};
 
   /* ---------- 自己的角色 ---------- */
   let me=P.me;const LK=['me','me2','me3'];const setLook=(k,keep)=>{if(!LK.includes(k)||me.look0===k)return;const n=makePerson(k);n.slot='me';n.look0=k;scene.remove(me.root);scene.add(n.root);all[all.indexOf(me)]=n;n.work=me.work;n.set(me.x,me.z,me.yaw);n.sit=n.sitT=me.sitT;n.act=me.act;n.spot=me.spot;P.me=me=n;me.pose(.03);dirty=true;if(keep)Prefs.put('_prefs',{...(Prefs.get('_prefs')||{}),voMe:k}).catch(()=>{})};me.look0='me';
@@ -136,7 +163,7 @@ function create(){
 
   /* ---------- 每一格 ---------- */
   let slow=0,cnt=0,acc=0,eco=0;const _d=new T.Vector3();
-  const update=dt=>{clock+=dt;direct(dt);if(walk)drive();slides(dt);for(const p of all){p.step(dt,all);p.pose(dt)}W.tick(clock);if(walk)zones();if(mark.material.opacity>0)mark.material.opacity=Math.max(0,mark.material.opacity-dt*(me.path?.25:1.6))};
+  const update=dt=>{clock+=dt;direct(dt);talk();if(walk)drive();slides(dt);for(const p of all){p.step(dt,all);p.pose(dt)}W.tick(clock);if(walk)zones();if(mark.material.opacity>0)mark.material.opacity=Math.max(0,mark.material.opacity-dt*(me.path?.25:1.6))};
   const step=(dt,mv)=>{
     if(light.tick(dt))dirty=true;if(VO_EXT.tod()!==X.tod){X.tod=VO_EXT.tod();light.set(X.tod)}
     const mx=me.x,mz=me.z;if(mv){update(dt);dirty=true}else{if(X.mv!==false)settle();clock+=dt;if(walk)drive();if(me.path||me.slide||me.sit!==me.sitT){slides(dt);me.step(dt,all);me.pose(dt);if(walk)zones();dirty=true}}X.mv=mv;
