@@ -28,7 +28,7 @@ const VO_ROOMS=[
     acts:[['三強三傑榮耀榜','biz','biz','honor'],['活動與文件','biz','biz','events'],['請款單','biz','biz','claims'],['抽獎','biz','biz','lottery']],
     plan:['MDRT 追蹤']},
   {id:'alex',name:'資訊設計工作室',en:'Creative Studio',slot:'info',accent:'#344A65',x:17.943,y:57.386,lx:18,ly:49.6,interior:'office/v2/rooms/alex.webp',thumb:'office/v2/rooms/alex-640.webp',
-    acts:[['FB 粉專發文','info','info','posts'],['行動投保率','info','info','mobile'],['媒體查核表','info','info','maudit'],['禁用詞檢查','info','info','check']],
+    acts:[['FB 粉專發文','info','info','posts'],['行動投保率','info','info','mobile'],['媒體查核表','info','info','maudit']],
     plan:[]},
   {id:'elena',name:'總務財務室',en:'Finance & Admin',slot:'fin',accent:'#81728D',x:86.124,y:63.231,lx:83.6,ly:57.9,interior:'office/v2/rooms/elena.webp',thumb:'office/v2/rooms/elena-640.webp',
     acts:[['公基金','fin','finSec','公基金'],['營運基金','fin','finSec','營運基金'],['教育訓練費用','fin','finSec','教育訓練費用'],['活動收支','fin','finSec','events'],['同仁生日','fin','finSec','bday'],['會議記錄','fin','finSec','minutes']],
@@ -40,7 +40,7 @@ const VO_ROOMS=[
     acts:[],
     plan:['背景音樂','團隊交流']},
   {id:'reception',name:'接待大廳',en:'Reception',slot:null,accent:'#C6AF89',x:51.435,y:80.765,lx:50.9,ly:84.6,interior:'office/v2/rooms/reception.webp',thumb:'office/v2/rooms/reception-640.webp',
-    acts:[['工作模式首頁','dash'],['公告','boss','boss','ann',()=>ROLE==='boss'],['活動與課程報名','event'],['行事曆','cal'],['人員名冊','roster']],
+    acts:[['工作模式首頁','dash'],['公告','boss','boss','ann',()=>ROLE==='boss'],['活動與課程報名','event'],['行事曆','cal'],['人員名冊','roster'],['幕僚團隊','crew']],
     plan:[]},
   {id:'hall-of-fame',name:'團隊榮耀展示廊',en:'Hall of Fame',slot:null,accent:'#793E49',x:75.359,y:78.64,lx:77,ly:69.7,interior:'office/v2/rooms/hall-of-fame.webp',thumb:'office/v2/rooms/hall-of-fame-640.webp',
     acts:[['三強三傑榮耀榜','biz','biz','honor']],
@@ -137,7 +137,7 @@ function voOpen(id){const r=VO_ROOM[id];if(!r)return;const st=r.slot?voStatus(r.
   const note=id==='my-office'?((Prefs.get('myoffice')||{}).note||''):null;
   modal(`<div class="vo-rm" style="--ac:${r.accent}">
     <div class="vo-rm-img"><img src="${r.interior}" srcset="${r.thumb} 640w, ${r.interior} 1672w" sizes="(max-width:820px) 100vw, 760px" width="${VO_W}" height="${VO_H}" alt="${esc(r.name)}">${voInside(voPid(r))}<span class="vo-rm-en">${esc(r.en)}</span></div>
-    <div class="vo-rm-h">${voHead(r,52)}<div class="grow"><div class="vo-rm-t">${esc(voTitle(r))}</div><div class="mute">${esc(r.slot?(r.slot==='athena'?'秘書長・':GUI[r.slot].short+'・')+r.name:r.name)}</div></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}</div>
+    <div class="vo-rm-h">${voHead(r,52)}<div class="grow"><div class="vo-rm-t">${esc(voTitle(r))}</div><div class="mute">${esc(r.slot?(r.slot==='athena'?'秘書長・':GUI[r.slot].short+'・')+r.name:r.name)}<span class="vo-en">${esc(r.en)}</span></div></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}</div>
     <div class="vo-rm-s">${voSummary(r).map(s=>`<div>${esc(s)}</div>`).join('')}</div>
     ${r.slot&&voWork(r.slot).list.length?`<div class="vo-rm-k">正在進行</div><div class="vo-wk">${voWork(r.slot).list.slice(0,6).map(i=>`<div><b class="k-${i.kind}">${esc(i.tag)}</b>${esc(i.text)}</div>`).join('')}</div>`:''}
     ${ok.length?`<div class="vo-rm-k">功能入口</div><div class="vo-acts">${ok.map(([l,ro,tk,tv])=>`<button class="btn" onclick="voGo('${ro}',${tk?`'${tk}'`:'null'},${tv?`'${esc(tv)}'`:'null'})">${esc(l)}${I('right',14)}</button>`).join('')}</div>`:''}
@@ -153,7 +153,7 @@ function vOffice(){const t=today(),pf=Prefs.get('_prefs')||{},tod=VO_EXT.tod(),w
   /* 按鈕中心＝rooms.json 座標（可點範圍）；名牌另外往上錯開，不蓋住人物 */
   const hs=r=>{const st=r.slot?voStatus(r.slot):null,wk=r.slot?voWork(r.slot).list[0]:null;const b=voBadge(r);
     return`<button class="vo-hs" data-room="${r.id}" style="left:${r.x}%;top:${r.y}%;--ac:${r.accent};--dx:${(r.lx-r.x).toFixed(2)};--dy:${((r.ly-r.y)*VO_H/VO_W).toFixed(2)}" onclick="voOpen('${r.id}')" aria-label="${esc(r.name)}${st?'，'+esc(st[1]):''}">
-      <span class="vo-pill"><span class="vo-hs-a">${voHead(r,26)}${st?`<i class="vo-dot ${st[0]}"></i>`:''}</span><span class="vo-hs-t"><b>${esc(voTitle(r))}</b><small>${esc(wk?(t=>t.length>14?t.slice(0,14)+'…':t)(wk.tag+'：'+wk.text):voSub(r))}</small></span>${b?`<span class="vo-bd">${b}</span>`:''}</span></button>`};
+      <span class="vo-pill"><span class="vo-hs-a">${voHead(r,26)}${st?`<i class="vo-dot ${st[0]}"></i>`:''}</span><span class="vo-hs-t"><b>${esc(voTitle(r))}${voSub(r)===r.en?'':`<em>${esc(r.en)}</em>`}</b><small>${esc(wk?(t=>t.length>14?t.slice(0,14)+'…':t)(wk.tag+'：'+wk.text):voSub(r))}</small></span>${b?`<span class="vo-bd">${b}</span>`:''}</span></button>`};
   const staff=VO_ROOMS.filter(r=>r.slot);const ti=calItems(t,t);
   let o=`<div class="vo-page">
   <div class="vo-top"><div><div class="en-k">Hualien Team Virtual Office</div><h2 class="vo-h">花蓮業務中心・虛擬辦公室</h2></div><span class="sp"></span>
@@ -165,7 +165,7 @@ ${d3?`<div class="v3-wrap"><div id="vo3" class="v3"><div class="v3-load">3D 辦�
     ${VO_ROOMS.map(hs).join('')}</div></div>`}
   <p class="mute vo-tip">${d3?'標籤與房間螢幕上的文字都是系統裡的真實紀錄；人物走動是情境動畫':`點房間看功能<span class="vo-swipe">，左右滑動看全景</span>${has?'。人物動作是情境動畫，工作狀態以名牌與下方標籤為準':''}`}</p>
   <div class="vo-m"><div class="vo-cards">${VO_ROOMS.map((r,i)=>{const st=r.slot?voStatus(r.slot):null;const b=voBadge(r);return`<button class="vo-card" data-room="${r.id}" style="--ac:${r.accent}" onclick="voOpen('${r.id}')"><span class="vo-cimg"><img src="${r.thumb}" width="640" height="360" alt="" loading="lazy"><em>${i+1}</em>${b?`<span class="vo-bd">${b}</span>`:''}</span>
-      <span class="vo-cb">${voHead(r,30)}<span class="grow"><b>${esc(r.name)}</b><small>${esc(r.slot?pName(r.slot):r.en)}</small></span></span>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}</button>`}).join('')}</div>
+      <span class="vo-cb">${voHead(r,30)}<span class="grow"><b>${esc(r.name)}</b><small>${esc((r.slot?pName(r.slot)+'・':'')+r.en)}</small></span></span>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}</button>`}).join('')}</div>
   </div>
   <div class="vo-bot">
     <div class="c vo-team"><div class="ch">團隊動態<span class="sp"></span><span class="mute">依實際任務紀錄</span></div><div class="vo-tl">${staff.map(r=>{const st=voStatus(r.slot);return`<button class="vo-tm" onclick="voOpen('${r.id}')">${avatar(r.slot,40)}<b>${esc(pName(r.slot))}</b><small class="vo-st ${st?st[0]:''}">${st?esc(st[1]):esc(r.slot==='athena'?'秘書長':GUI[r.slot].short)}</small></button>`}).join('')}</div></div>
