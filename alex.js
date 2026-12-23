@@ -9,6 +9,8 @@ const POST_ST=['規劃','草稿','待主管審','已審核','已發文','取消'
 const PRO_TOPICS=['保險','稅務','傳承','法律'];
 const KIND_LABEL={小知識:'保險小知識',專業:'專業觀點',節日:'節日祝福',活動:'活動紀錄',轉發:'轉發公勝愛分享'};
 const KIND_COLOR={小知識:'#3C7A6B',專業:'#1F3A5F',節日:'#B5524B',活動:'#A0743A',轉發:'#6B5B8C'};
+/* 圖卡插圖：Microsoft Fluent Emoji 3D（MIT 授權，https://github.com/microsoft/fluentui-emoji） */
+const CARD_PICS={"颱風":"cloud-with-lightning-and-rain","地震":"derelict-house","意外":"adhesive-bandage","車":"automobile","機車":"motor-scooter","醫療":"hospital","健康":"anatomical-heart","家庭":"family","小孩":"child","長輩":"old-woman","長照":"person-in-manual-wheelchair","退休":"beach-with-umbrella","旅遊":"airplane","稅務":"money-bag","存錢":"coin","法律":"balance-scale","傳承":"deciduous-tree","房子":"house-with-garden","保障":"shield","雨傘":"umbrella","文件":"clipboard","學習":"graduation-cap","工作":"woman-office-worker","禮物":"wrapped-gift","慶祝":"party-popper","花":"bouquet","太陽":"sun","月亮":"full-moon","蛋糕":"birthday-cake","愛心":"red-heart","活動":"camera-with-flash","公告":"megaphone","成長":"seedling","聖誕樹":"christmas-tree","紅包":"red-envelope","燈籠":"red-paper-lantern","月餅":"moon-cake","醫生":"health-worker"};
 const TAX_NOTE='※本文依現行法令整理，實際適用請依個案狀況洽詢專業會計師或律師。';
 function pKind(p){return POST_KINDS.includes(p.kind)?p.kind:(p.cat==='專業'?'專業':'小知識')}
 
@@ -29,7 +31,7 @@ function festivals(y){const F={};const add=(d,n)=>{if(d&&d.startsWith(String(y))
 
 /* ---------- 排程：一三五＋每週一則專業文＋節日 ---------- */
 function weekNo(ds){const d=new Date(ds+'T00:00:00');const j=new Date(d.getFullYear(),0,1);return Math.floor(((d-j)/864e5+((j.getDay()+6)%7))/7)}
-function genPosts(m){const[y,mo]=m.split('-').map(Number);const F=festivals(y);let n=0;const has=(ds,k)=>S.info.posts.some(p=>p.date===ds&&(!k||pKind(p)===k));
+function genPosts(m,quiet){const[y,mo]=m.split('-').map(Number);const F=festivals(y);let n=0;const has=(ds,k)=>S.info.posts.some(p=>p.date===ds&&(!k||pKind(p)===k));
   const slots=[];for(let d=new Date(y,mo-1,1);d.getMonth()===mo-1;d.setDate(d.getDate()+1))if([1,3,5].includes(d.getDay()))slots.push(iso(d));
   const weeks={};slots.forEach(s=>(weeks[weekNo(s)]=weeks[weekNo(s)]||[]).push(s));
   Object.entries(weeks).forEach(([w,ss])=>{const free=ss.filter(s=>!F[s]);const pro=free.find(s=>new Date(s+'T00:00:00').getDay()===3)||free[0];
@@ -38,7 +40,7 @@ function genPosts(m){const[y,mo]=m.split('-').map(Number);const F=festivals(y);l
       else if(s===pro)S.info.posts.push({id:uid(),date:s,kind:'專業',pro:PRO_TOPICS[+w%PRO_TOPICS.length],topic:'',status:'規劃',text:'',link:''});
       else S.info.posts.push({id:uid(),date:s,kind:'小知識',topic:'',status:'規劃',text:'',link:''});n++})});
   Object.entries(F).forEach(([ds,name])=>{if(ds.startsWith(m)&&!has(ds)){S.info.posts.push({id:uid(),date:ds,kind:'節日',topic:name+'祝福',fest:name,status:'規劃',text:'',link:''});n++}});
-  log('產生 '+m+' 發文排程 '+n+' 則');save();render();toast(n?'新增 '+n+' 則（含節日）':'本月排程已存在')}
+  if(quiet&&!n)return 0;log('產生 '+m+' 發文排程 '+n+' 則'+(quiet?'（自動）':''));save();render();if(!quiet)toast(n?'新增 '+n+' 則（含節日）':'本月排程已存在');return n}
 
 /* ---------- Athena 規則表 ---------- */
 const ATH_RULES=[
@@ -76,12 +78,13 @@ const ALEX_SYS=`你是 Alex，公勝保險經紀人公司「花蓮業務中心�
 - 用台灣口語、繁體中文、全形標點，像在地保險顧問團隊在跟熟客聊天。可以用「我們」自稱。
 - 開頭直接丟一個具體的生活情境、一句對話或一個問題，例如花蓮常見的颱風、地震、騎機車通勤、走蘇花、陪長輩看病、小孩開學。不要每篇都用同一種開頭。
 - 禁用這些 AI 常見套話：「在這個快節奏的時代」「你是否曾經」「讓我們一起」「不僅……更……」「總之」「綜上所述」「值得一提的是」「無論是……還是……」「守護你的每一天」「為你的人生保駕護航」「一起來看看吧」。
-- 不要用破折號（——），不要整篇都是條列，不要每段都放 emoji（整篇最多 2 個），不要用「首先、其次、最後」。
-- 段落短，每段 1～3 句，段落之間空一行。句子長短要有變化，可以有一兩句很短的話。
+- 不要用破折號（——），不要每段都放 emoji（整篇最多 2 個），不要用「首先、其次、最後」。
+- 【最重要】文章要短，只畫重點，主要內容放在圖卡上。讀者滑手機只會看圖卡和前兩行，所以文字是圖卡的補充：一句生活情境開頭，接 2～3 個重點（可以用短短的條列或一句一行），再一句收尾。不要長篇解釋。
+- 段落短，每段 1～2 句，段落之間空一行。句子長短要有變化。
 - 可以有一點幽默或溫度，但不要浮誇，不要用驚嘆號連發。
 - 結尾自然收，可以邀請大家留言、分享經驗，或「有問題歡迎私訊我們」，但不要推銷、不要催促購買。
 - hashtag 最多 3 個，放最後一行，例如 #公勝花蓮 #保險小知識。
-- 字數：保險小知識 150～300 字；專業文 300～550 字；節日祝福 60～150 字；活動紀錄 120～250 字；轉發 40～100 字。
+- 字數（含 hashtag 以外的全部文字）：保險小知識 60～120 字；專業文 100～180 字；節日祝福 40～80 字；活動紀錄 80～150 字；轉發 40～80 字。寧可短，不要超過。
 
 【法規：一定要遵守，寫完自己檢查一次】
 - 不提任何特定保險公司的商品名稱、費率、預定利率、報酬率、分紅率，不做商品推銷（那需要公司核可）。
@@ -94,7 +97,7 @@ const ALEX_SYS=`你是 Alex，公勝保險經紀人公司「花蓮業務中心�
 - 照片裡的人不要寫出全名，客戶不要寫出可辨識的個資。
 
 【輸出】只輸出一個 JSON 物件，不要有其他文字：
-{"topic":"這篇的主題（12 字內）","text":"完整貼文內容（含 hashtag）","card":{"title":"圖卡大標（14 字內，口語）","points":["圖卡重點，2～4 條，每條 18 字內；節日祝福可以只給 1 條祝福語"]},"sources":["有用到的新聞或資料網址，沒有就空陣列"],"note":"給審稿的人一句話：哪裡你不太確定、需要確認"}`;
+{"topic":"這篇的主題（12 字內）","text":"完整貼文內容（含 hashtag）","card":{"title":"圖卡大標（14 字內，口語）","icon":"圖卡插圖，從這些挑一個最貼切的：${Object.keys(CARD_PICS).join('、')}","points":["圖卡重點，3～5 條，每條 22 字內，要寫出完整的重點內容，只看圖卡也看得懂；節日祝福可以只給 1～2 條祝福語"]},"sources":["有用到的新聞或資料網址，沒有就空陣列"],"note":"給審稿的人一句話：哪裡你不太確定、需要確認"}`;
 
 const ATH_SYS=`你是 Athena，公勝保險經紀人公司花蓮業務中心的秘書長，負責 Facebook 粉專貼文發出前的法規初審。依台灣以下規範檢查貼文：保險業招攬廣告自律規範、保險經紀人管理規則（第38條宣傳廣告須經公司核可、第49條禁止行為）、金融服務業從事廣告業務招攬及營業促銷活動辦法（第5條）、保險法第167條之1（境外保單）、財政部實質課稅原則、個人資料保護法、著作權法。
 
@@ -111,8 +114,8 @@ function postWd(ds){return'日一二三四五六'[new Date(ds+'T00:00:00').getDa
 
 /* ---------- Alex 寫稿 ---------- */
 const AL={busy:{}};
-async function alexDraft(id,news){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(!aiOn()){toast('要先由單位主管完成粉專小幫手第二步（AI 金鑰）');return}
-  if(AL.busy[id])return;AL.busy[id]=1;render();toast('Alex 正在寫…大約 20～60 秒',60000);
+async function alexDraft(id,news,quiet){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(!aiOn()){toast('要先由單位主管完成粉專小幫手第二步（AI 金鑰）');return}
+  if(AL.busy[id])return;AL.busy[id]=1;render();if(!quiet)toast('Alex 正在寫…大約 20～60 秒',60000);
   try{const k=pKind(p);const photos=(p.imgs||[]).filter(x=>x.src==='photo'&&x.id).map(x=>x.id);
     const recent=S.info.posts.filter(x=>x.id!==id&&x.topic&&x.date>=addDays(p.date,-60)&&x.date<=addDays(p.date,30)).map(x=>x.topic).slice(-20);
     const voice=(S.info.voice||'').trim();const liked=S.info.posts.filter(x=>x.status==='已發文'&&x.text).slice(-4).map(x=>x.text);
@@ -128,29 +131,40 @@ async function alexDraft(id,news){const p=S.info.posts.find(x=>x.id===id);if(!p)
     const j=await fbCall('claude',{system:ALEX_SYS,messages:[{role:'user',content:u}],max_tokens:4000,web:!!news,driveImgs:photos});
     const o=parseJ(j.text);if(!o.text)throw new Error('Alex 沒有寫出內容，請再試一次');
     p.text=String(o.text).trim();if(o.topic&&(!p.topic||/祝福$/.test(p.topic)&&k!=='節日'))p.topic=String(o.topic);if(!p.topic&&o.topic)p.topic=String(o.topic);
-    p.card=o.card&&o.card.title?{title:String(o.card.title),points:(o.card.points||[]).map(String).slice(0,4)}:p.card;
+    p.card=o.card&&o.card.title?{title:String(o.card.title),icon:String(o.card.icon||''),points:(o.card.points||[]).map(String).slice(0,5)}:p.card;
     p.sources=(o.sources||[]).filter(u=>/^https:\/\//.test(u)).slice(0,5);p.alexNote=String(o.note||'');
     if(['規劃','待主管審','已審核'].includes(p.status))p.status='草稿';p.review=null;p.by='Alex';p.at=new Date().toISOString();
     log('Alex 寫稿 '+p.date);save();
     if(p.card&&k!=='轉發'&&!(p.imgs||[]).some(x=>x.src==='photo')){try{await cardMake(p,true)}catch(e){toast('圖卡沒做成：'+e.message,4000)}}
-    toast('Alex 寫好了，記得看一下再送 Athena 審',3500);postView(id)}
-  catch(e){toast('Alex 寫稿失敗：'+e.message,6000)}finally{delete AL.busy[id];render()}}
+    if(quiet)return true;toast('Alex 寫好了，記得看一下再送 Athena 審',3500);postView(id)}
+  catch(e){if(quiet)throw e;toast('Alex 寫稿失敗：'+e.message,6000)}finally{delete AL.busy[id];render()}}
+
+/* ---------- 自動寫稿：打開系統時，Alex 自動排好本月／下月，寫好未來 7 天的貼文並送 Athena 審 ---------- */
+const AUTO_DAYS=7;
+function alexAutoTodo(){const t=today(),end=addDays(t,AUTO_DAYS);return S.info.posts.filter(p=>p.date>=t&&p.date<=end&&p.status==='規劃'&&!p.text&&!AL.busy[p.id]&&(!p.autoTry||Date.now()-Date.parse(p.autoTry)>6*3600e3)&&(['小知識','專業','節日'].includes(pKind(p))||pKind(p)==='活動'&&(p.brief||(p.imgs||[]).some(x=>x.src==='photo')))).sort((a,b)=>a.date.localeCompare(b.date))}
+async function alexAuto(){if(AL.auto||!aiOn()||!(ROLE==='boss'||can('info'))||S.info.autoAlex===false)return;if(Date.now()-(+localStorage.getItem('hl_alexAuto')||0)<20*60e3)return;
+  AL.auto=1;localStorage.setItem('hl_alexAuto',Date.now());let n=0,y=0,r=0;
+  try{const t=today();[ym(),addDays(t,AUTO_DAYS).slice(0,7)].filter((m,i,a)=>a.indexOf(m)===i&&!S.info.posts.some(p=>p.date.startsWith(m))).forEach(m=>genPosts(m,true));
+    for(const p of alexAutoTodo().slice(0,4)){p.autoTry=new Date().toISOString();save();
+      try{await alexDraft(p.id,pKind(p)==='小知識',true);const lv=await athenaCheck(p.id,true);n++;if(lv==='yellow')y++;if(lv==='red')r++}catch(e){console.warn('Alex 自動寫稿失敗',p.date,e)}}
+    if(n)toast(`Alex 自動寫好 ${n} 則貼文${y?`，${y} 則等你審`:''}${r?`，${r} 則要修改`:''}`,6000)}
+  finally{AL.auto=0;render()}}
 
 /* ---------- Athena 初審 ---------- */
-async function athenaCheck(id){const p=S.info.posts.find(x=>x.id===id);if(!p||!p.text){toast('還沒有內容');return}
+async function athenaCheck(id,quiet){const p=S.info.posts.find(x=>x.id===id);if(!p||!p.text){toast('還沒有內容');return}
   if(AL.busy[id])return;AL.busy[id]=1;render();
   let issues=athenaRules(p);let level=issues.some(i=>i.level==='red')?'red':issues.some(i=>i.level==='yellow')?'yellow':'green';let summary='',ai=false;
-  try{if(aiOn()){toast('Athena 審稿中…',30000);
+  try{if(aiOn()){if(!quiet)toast('Athena 審稿中…',30000);
       const u=`貼文類型：${KIND_LABEL[pKind(p)]}\n發文日：${p.date}\n圖片：${(p.imgs||[]).length} 張${(p.imgs||[]).some(x=>x.src==='photo')?'（含照片，'+(p.consent?'已確認取得照片中人物同意':'尚未確認照片人物同意')+'）':''}${p.sources&&p.sources.length?'\n引用來源：'+p.sources.join(' '):''}\n\n貼文內容：\n${p.text}`;
       const j=await fbCall('claude',{system:ATH_SYS,messages:[{role:'user',content:u}],max_tokens:3000,format:ATH_FMT});const o=parseJ(j.text);ai=true;summary=o.summary||'';
       (o.issues||[]).forEach(i=>{if(!issues.some(x=>x.quote===i.quote&&x.level===i.level))issues.push({level:i.level,quote:i.quote,why:i.why,fix:i.fix,src:'ai'})});
       if(LV_RANK[o.level]>LV_RANK[level])level=o.level}}
-  catch(e){toast('AI 審稿沒成功，先用規則表判斷：'+e.message,5000)}
+  catch(e){if(!quiet)toast('AI 審稿沒成功，先用規則表判斷：'+e.message,5000)}
   finally{delete AL.busy[id]}
   p.review={level,issues,summary,ai,at:new Date().toISOString()};
   p.status=level==='green'?'已審核':level==='yellow'?'待主管審':'草稿';
   log('Athena 初審 '+p.date+' '+level);save();fbAutoKick();render();
-  toast(level==='green'?'🟢 Athena 審核通過，已排入發文':level==='yellow'?'🟡 有些地方不確定，已送單位主管審':'🔴 有違規內容，請修改後再送審',4500);postView(id)}
+  if(quiet)return level;toast(level==='green'?'🟢 Athena 審核通過，已排入發文':level==='yellow'?'🟡 有些地方不確定，已送單位主管審':'🔴 有違規內容，請修改後再送審',4500);postView(id)}
 function athAddNote(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(!p.text.includes(TAX_NOTE)){p.text=p.text.replace(/\s*(#[^\n]+)?\s*$/,m=>'\n\n'+TAX_NOTE+(m.trim()?'\n\n'+m.trim():''));if(p.status!=='規劃')p.status='草稿';p.review=null;save();toast('已加上免責說明，請重新送審')}postView(id)}
 function bossOk(id){const p=S.info.posts.find(x=>x.id===id);if(!p||ROLE!=='boss')return;p.status='已審核';p.review=Object.assign(p.review||{},{boss:'核准',bossAt:new Date().toISOString()});log('主管核准貼文 '+p.date);save();fbAutoKick();closeModal();render();toast('已核准')}
 function bossNo(id){const p=S.info.posts.find(x=>x.id===id);if(!p||ROLE!=='boss')return;form('退回貼文',[{k:'note',label:'退回原因（Alex 重寫時會參考）',type:'textarea',rows:3}],{note:''},o=>{p.status='草稿';p.review=Object.assign(p.review||{issues:[]},{boss:'退回',bossNote:o.note||''});if(o.note)p.review.issues=[...(p.review.issues||[]),{level:'yellow',quote:'主管意見',why:o.note,fix:'',src:'boss'}];log('主管退回貼文 '+p.date);fbAutoKick()})}
@@ -173,37 +187,61 @@ async function imgDl(id,i){const p=S.info.posts.find(x=>x.id===id);const im=p&&p
 /* ---------- 知識圖卡 ---------- */
 const CARD_FONT='"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
 function wrapText(x,t,maxW){const out=[];let line='';for(const ch of String(t)){const tt=line+ch;if(x.measureText(tt).width>maxW&&line&&!/[，。、！？：；」』）,.!?]/.test(ch)){out.push(line);line=ch}else line=tt}if(line)out.push(line);return out}
-function cardDraw(cv,p){const k=pKind(p);const c=p.card||{title:p.topic||'',points:[]};const col=KIND_COLOR[k]||'#3C7A6B';const W=1080;cv.width=W;cv.height=W;const x=cv.getContext('2d');
-  x.fillStyle='#FBF7F0';x.fillRect(0,0,W,W);
-  if(k==='節日'){x.fillStyle=col;x.globalAlpha=.10;[[160,170,210],[930,240,150],[880,900,250],[140,880,130]].forEach(([a,b,r])=>{x.beginPath();x.arc(a,b,r,0,7);x.fill()});x.globalAlpha=1;
-    x.textAlign='center';x.fillStyle=col;x.font=`700 44px ${CARD_FONT}`;x.fillText(p.fest||'',W/2,330);
-    x.fillStyle='#1E2A28';x.font=`800 112px ${CARD_FONT}`;const L=wrapText(x,c.title,880).slice(0,2);L.forEach((l,i)=>x.fillText(l,W/2,480+i*135));
-    x.fillStyle='#4A5553';x.font=`500 46px ${CARD_FONT}`;let y=480+L.length*135+30;(c.points||[]).slice(0,2).forEach(pt=>wrapText(x,pt,860).slice(0,2).forEach(l=>{x.fillText(l,W/2,y);y+=66}));
-    x.fillStyle=col;x.fillRect(W/2-60,y+10,120,6)}
-  else{x.fillStyle=col;x.fillRect(0,0,W,18);
-    x.font=`700 34px ${CARD_FONT}`;const lab=KIND_LABEL[k]+(k==='專業'&&p.pro?'・'+p.pro:'');const lw=x.measureText(lab).width+56;x.beginPath();x.roundRect(80,96,lw,64,32);x.fill();x.fillStyle='#fff';x.textBaseline='middle';x.fillText(lab,108,129);x.textBaseline='alphabetic';
-    let tf=92;x.font=`800 ${tf}px ${CARD_FONT}`;while(tf>66&&wrapText(x,c.title,920).length>2){tf-=6;x.font=`800 ${tf}px ${CARD_FONT}`}let T=wrapText(x,c.title,920).slice(0,3);const cm=String(c.title).split('，');if(T.length>1&&cm.length===2&&x.measureText(cm[0]+'，').width<=920&&x.measureText(cm[1]).width<=920)T=[cm[0]+'，',cm[1]];const tl=Math.round(tf*1.22);x.font=`500 54px ${CARD_FONT}`;const PL=(c.points||[]).slice(0,4).map(pt=>wrapText(x,pt,800).slice(0,2));
-    const hh=T.length*tl+90+PL.reduce((a,L)=>a+L.length*70+50,0)-50;let y=Math.max(300,200+(W-200-140-hh)/2+92);
-    x.fillStyle='#1E2A28';x.font=`800 ${tf}px ${CARD_FONT}`;T.forEach((l,i)=>x.fillText(l,80,y+i*tl));
-    y+=(T.length-1)*tl+50;x.fillStyle=col;x.fillRect(80,y,110,9);y+=110;
-    PL.forEach((L,i)=>{x.fillStyle=col;x.beginPath();x.arc(112,y-19,32,0,7);x.fill();x.fillStyle='#fff';x.font=`700 36px ${CARD_FONT}`;x.textAlign='center';x.fillText(i+1,112,y-6);x.textAlign='left';
-      x.fillStyle='#2B3533';x.font=`500 54px ${CARD_FONT}`;L.forEach((l,j)=>x.fillText(l,172,y+j*70));y+=L.length*70+50})}
-  x.textAlign='left';x.fillStyle='#D9D2C5';x.fillRect(80,W-120,W-160,2);x.fillStyle='#1E2A28';x.font=`700 34px ${CARD_FONT}`;x.fillText('公勝保經　花蓮業務中心',80,W-62);
-  if(k==='專業'&&p.pro!=='保險'||TAX_RE.test(p.text||'')){x.fillStyle='#8A8A80';x.font=`400 24px ${CARD_FONT}`;x.textAlign='right';x.fillText('※依現行法令整理，個案請洽專業人士',W-80,W-64);x.textAlign='left'}
-  return cv}
-async function cardMake(p,quiet){const cv=cardDraw(document.createElement('canvas'),p);const r=await imgUpload(cv,`${p.date}_圖卡.jpg`);p.imgs=(p.imgs||[]).filter(x=>x.src!=='card');p.imgs.unshift({...r,src:'card'});save();fbAutoKick();if(!quiet)toast('圖卡已更新')}
+const PIC={};function cardPic(n,cb){const slug=CARD_PICS[n];if(!slug)return null;let o=PIC[slug];if(!o){o=PIC[slug]={im:new Image(),ok:false,cbs:[]};o.im.onload=()=>{o.ok=true;o.cbs.splice(0).forEach(f=>f())};o.im.onerror=()=>{o.bad=true;o.cbs.splice(0).forEach(f=>f())};o.im.src='img/card/'+slug+'.png'}if(o.ok)return o.im;if(cb&&!o.bad)o.cbs.push(cb);return null}
+function cardReady(p){return new Promise(ok=>{const im=cardPic(cardIcon(p),ok);if(im||PIC[CARD_PICS[cardIcon(p)]]?.bad)ok()})}
+const ICON_KW=[['颱風','颱風|豪雨|淹水|泡水|風災'],['地震','地震'],['機車','機車|騎車'],['車','汽車|開車|車禍|車險|蘇花|強制險'],['醫療','醫療|住院|手術|看病|醫院|實支|理賠'],['健康','健康|癌症|重大傷病|失能|心臟'],['小孩','小孩|孩子|寶寶|學生|開學|兒童'],['長照','長照|長輩|父母|爸媽|失智|照顧'],['退休','退休|老後|年金'],['旅遊','旅遊|出國|旅平險|出遊'],['稅務','稅|國稅局'],['存錢','儲蓄|存錢|理財|預算'],['法律','法律|民法|遺囑|特留分|契約'],['傳承','傳承|繼承|信託|下一代'],['房子','房子|房屋|住宅|火險|租屋'],['意外','意外|受傷|骨折'],['工作','工作|上班|職場|勞保'],['愛心','公益|捐|關懷']];
+function cardIcon(p){const c=p.card||{};if(CARD_PICS[c.icon])return c.icon;const k=pKind(p);if(k==='節日'){const f=p.fest||'';return /聖誕/.test(f)?'聖誕樹':/春節|除夕|新年|小年/.test(f)?'紅包':/元宵/.test(f)?'燈籠':/中秋/.test(f)?'月餅':/母親|父親|情人|七夕|婦女/.test(f)?'花':/生日|週年/.test(f)?'蛋糕':/元旦|跨年/.test(f)?'慶祝':/醫師|護理/.test(f)?'醫生':'禮物'}if(k==='活動')return'活動';if(k==='轉發')return'公告';
+  const t=(c.title||'')+(c.points||[]).join('')+(p.topic||'');for(const [n,re] of ICON_KW)if(new RegExp(re).test(t))return n;
+  if(k==='專業')return{稅務:'稅務',法律:'法律',傳承:'傳承'}[p.pro]||'保障';return'保障'}
+function balance(x,t,T,maxW){if(T.length<2||T.length>3||/，/.test(T[0].slice(-1)))return T;let w=Math.ceil(x.measureText(t).width/T.length);for(let i=0;i<20&&w<=maxW;i++,w+=8){const R=wrapText(x,t,w);if(R.length===T.length)return R}return T}
+function tint(hex,a){const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;const m=v=>Math.round(v+(255-v)*a);return`rgb(${m(r)},${m(g)},${m(b)})`}
+function drawPic(x,name,cx,cy,size){const im=cardPic(name);if(!im)return false;x.save();x.shadowColor='rgba(0,0,0,.16)';x.shadowBlur=size*.08;x.shadowOffsetY=size*.04;x.drawImage(im,cx-size/2,cy-size/2,size,size);x.restore();return true}
+function cardDraw(cv,p){const k=pKind(p);const c=p.card||{title:p.topic||'',points:[]};const col=KIND_COLOR[k]||'#3C7A6B';const W=1080;cv.width=W;cv.height=W;const x=cv.getContext('2d');const ic=cardIcon(p);
+  const g=x.createLinearGradient(0,0,W,W);g.addColorStop(0,'#FBF7F0');g.addColorStop(1,tint(col,.84));x.fillStyle=g;x.fillRect(0,0,W,W);
+  const dots=(x0,y0,cols,rows,gap,r,a)=>{x.fillStyle=col;x.globalAlpha=a;for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){x.beginPath();x.arc(x0+i*gap,y0+j*gap,r,0,7);x.fill()}x.globalAlpha=1};
+  const spark=(sx,sy,r)=>{x.save();x.translate(sx,sy);x.fillStyle=col;x.beginPath();for(let i=0;i<8;i++){const rr=i%2?r*.32:r,a=i*Math.PI/4-Math.PI/2;x.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}x.closePath();x.fill();x.restore()};
+  if(k==='節日'){
+    x.globalAlpha=.10;x.fillStyle=col;[[120,140,190],[990,300,140],[930,960,260],[90,900,120]].forEach(([a,b,r])=>{x.beginPath();x.arc(a,b,r,0,7);x.fill()});x.globalAlpha=1;
+    [['#E8B04B',170,330,10],['#E8B04B',905,180,14],[col,240,620,8],['#E8B04B',860,640,9],[col,780,120,7]].forEach(([cc,a,b,r])=>{x.fillStyle=cc;x.beginPath();x.arc(a,b,r,0,7);x.fill()});
+    spark(300,190,26);spark(800,420,20);
+    x.fillStyle='#fff';x.globalAlpha=.75;x.beginPath();x.arc(W/2,250,150,0,7);x.fill();x.globalAlpha=1;x.strokeStyle=col;x.globalAlpha=.3;x.lineWidth=4;x.beginPath();x.arc(W/2,250,172,0,7);x.stroke();x.globalAlpha=1;drawPic(x,ic,W/2,250,250);
+    x.textAlign='center';x.fillStyle=col;x.font=`700 44px ${CARD_FONT}`;x.fillText(p.fest||'',W/2,460);
+    let tf=104;x.font=`800 ${tf}px ${CARD_FONT}`;while(tf>72&&wrapText(x,c.title,900).length>2){tf-=8;x.font=`800 ${tf}px ${CARD_FONT}`}const L=wrapText(x,c.title,900).slice(0,2);x.fillStyle='#1E2A28';L.forEach((l,i)=>x.fillText(l,W/2,580+i*tf*1.2));
+    x.fillStyle='#4A5553';x.font=`500 44px ${CARD_FONT}`;let y=580+(L.length-1)*tf*1.2+90;(c.points||[]).slice(0,2).forEach(pt=>wrapText(x,pt,860).slice(0,2).forEach(l=>{x.fillText(l,W/2,y);y+=62}));x.textAlign='left'}
+  else{
+    x.fillStyle=col;x.globalAlpha=.09;x.beginPath();x.arc(1010,90,300,0,7);x.fill();x.globalAlpha=1;dots(560,108,4,2,26,4,.22);
+    x.beginPath();x.moveTo(0,W-250);x.bezierCurveTo(300,W-330,620,W-160,W,W-260);x.lineTo(W,W);x.lineTo(0,W);x.fillStyle=col;x.globalAlpha=.07;x.fill();x.globalAlpha=1;
+    const IX=895,IY=205,IR=125;x.fillStyle='#fff';x.globalAlpha=.8;x.beginPath();x.arc(IX,IY,IR,0,7);x.fill();x.globalAlpha=1;x.strokeStyle=col;x.globalAlpha=.28;x.lineWidth=4;x.beginPath();x.arc(IX,IY,IR+20,0,7);x.stroke();x.globalAlpha=1;drawPic(x,ic,IX,IY,215);
+    x.fillStyle='#E8B04B';spark(IX-160,IY-70,22);x.beginPath();x.arc(IX+128,IY+118,9,0,7);x.fill();
+    x.fillStyle=col;x.font=`700 34px ${CARD_FONT}`;const lab=KIND_LABEL[k]+(k==='專業'&&p.pro?'・'+p.pro:'');const lw=x.measureText(lab).width+56;x.beginPath();x.roundRect(80,96,lw,64,32);x.fill();x.fillStyle='#fff';x.textBaseline='middle';x.fillText(lab,108,129);x.textBaseline='alphabetic';
+    const TW=690,cm=String(c.title).split('，');let tf=88,T=null;if(cm.length===2)for(;tf>=70;tf-=6){x.font=`800 ${tf}px ${CARD_FONT}`;if(x.measureText(cm[0]+'，').width<=TW&&x.measureText(cm[1]).width<=TW){T=[cm[0]+'，',cm[1]];break}}if(!T){tf=88;for(;;){x.font=`800 ${tf}px ${CARD_FONT}`;T=wrapText(x,c.title,TW);if(T.length<=2||tf<=62)break;tf-=6}T=balance(x,c.title,T,TW)}T=T.slice(0,3);const tl=Math.round(tf*1.2);
+    const pts=(c.points||[]).slice(0,5);const top=260+T.length*tl+40,bot=W-150;let pf=50,PL,pl,pad,gap,hh;
+    for(;;){x.font=`500 ${pf}px ${CARD_FONT}`;PL=pts.map(pt=>wrapText(x,pt,780).slice(0,2));pl=Math.round(pf*1.3);pad=Math.round(pf*.5);gap=Math.round(pf*.36);hh=PL.reduce((a,L)=>a+L.length*pl+pad*2+gap,0)-gap;if(hh<=bot-top||pf<=34)break;pf-=2}
+    const ty=Math.max(300,Math.min(330,top-40+(bot-top-hh)/4));x.fillStyle='#1E2A28';x.font=`800 ${tf}px ${CARD_FONT}`;T.forEach((l,i)=>x.fillText(l,80,ty+i*tl));
+    let y=ty+(T.length-1)*tl+40;x.fillStyle=col;x.fillRect(80,y,110,9);y+=9+Math.max(30,(bot-y-9-hh)/2);
+    PL.forEach((L,i)=>{const bh=L.length*pl+pad*2;x.fillStyle='rgba(255,255,255,.82)';x.beginPath();x.roundRect(80,y,W-160,bh,22);x.fill();x.fillStyle=col;x.beginPath();x.roundRect(80,y,10,bh,[22,0,0,22]);x.fill();
+      const cr=Math.round(pf*.56),cy=y+bh/2;x.beginPath();x.arc(150,cy,cr,0,7);x.fill();x.fillStyle='#fff';x.font=`700 ${Math.round(cr*1.1)}px ${CARD_FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillText(i+1,150,cy+1);
+      x.fillStyle='#2B3533';x.font=`500 ${pf}px ${CARD_FONT}`;x.textAlign='left';const y0=cy-(L.length-1)*pl/2;L.forEach((l,j)=>x.fillText(l,210,y0+j*pl+1));x.textBaseline='alphabetic';y+=bh+gap})}
+  x.fillStyle=col;x.fillRect(0,W-100,W,100);x.fillStyle='#fff';x.font=`700 34px ${CARD_FONT}`;x.textBaseline='middle';x.fillText('公勝保經　花蓮業務中心',80,W-50);
+  if(k==='專業'&&p.pro!=='保險'||TAX_RE.test(p.text||'')){x.globalAlpha=.85;x.font=`400 24px ${CARD_FONT}`;x.textAlign='right';x.fillText('※依現行法令整理，個案請洽專業人士',W-80,W-50);x.globalAlpha=1;x.textAlign='left'}
+  x.textBaseline='alphabetic';return cv}
+async function cardMake(p,quiet){await cardReady(p);const cv=cardDraw(document.createElement('canvas'),p);const r=await imgUpload(cv,`${p.date}_圖卡.jpg`);p.imgs=(p.imgs||[]).filter(x=>x.src!=='card');p.imgs.unshift({...r,src:'card'});save();fbAutoKick();if(!quiet)toast('圖卡已更新')}
 function cardEdit(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(!fbOn()){toast('要先由單位主管完成粉專小幫手第一步');return}const c=p.card||{title:p.topic||'',points:[]};
   modal(`<h2>知識圖卡</h2><div style="display:flex;gap:18px;flex-wrap:wrap"><canvas id="cdv" style="width:340px;height:340px;border-radius:12px;border:1px solid var(--line)"></canvas>
-  <div style="flex:1;min-width:240px"><label class="f"><span>大標（14 字內）</span><input id="cdT" value="${esc(c.title)}"></label><label class="f"><span>重點（一行一條，最多 4 條）</span><textarea id="cdP" rows="5">${esc((c.points||[]).join('\n'))}</textarea></label><p class="mute">修改後下方預覽會更新。</p></div></div>
+  <div style="flex:1;min-width:240px"><label class="f"><span>大標（14 字內）</span><input id="cdT" value="${esc(c.title)}"></label><label class="f"><span>重點（一行一條，最多 5 條）</span><textarea id="cdP" rows="5">${esc((c.points||[]).join('\n'))}</textarea></label><label class="f"><span>插圖</span><select id="cdI">${Object.keys(CARD_PICS).map(n=>`<option${n===cardIcon(p)?' selected':''}>${n}</option>`).join('')}</select></label><p class="mute">修改後左邊預覽會更新。</p></div></div>
+  <div class="note" style="margin-top:12px"><b>想要更漂亮？用 Canva 精修</b><br><span class="mute">按下面的範本，會先把大標和重點複製起來，再開啟 Canva。在 Canva 貼上、下載圖片，再按「上傳 Canva 成品」換掉這張圖卡。</span>
+  <div class="bar" style="margin:8px 0 0">${(S.info.canva||[]).map((t,i)=>`<button class="btn sm" data-cv="${i}">複製文字・開 ${esc(t.name)}</button>`).join('')||'<span class="mute">還沒有 Canva 範本，'+(ROLE==='boss'?'可以按右邊新增。':'請主管到「Canva 範本」新增。')+'</span>'}${ROLE==='boss'?'<button class="btn sm" onclick="canvaEdit()">Canva 範本</button>':''}<button class="btn sm gold" id="cdUp">上傳 Canva 成品</button></div></div>
   <div class="acts"><button class="btn" data-x="c">取消</button><button class="btn p" id="cdOk">放進貼文</button></div>`,m=>{
-    const draw=()=>{p.card={title:$('#cdT').value.trim(),points:$('#cdP').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,4)};cardDraw($('#cdv'),p)};draw();
-    m.querySelector('#cdT').oninput=draw;m.querySelector('#cdP').oninput=draw;m.querySelector('[data-x=c]').onclick=()=>postView(id);
+    const draw=()=>{p.card={title:$('#cdT').value.trim(),icon:$('#cdI').value,points:$('#cdP').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,5)};cardDraw($('#cdv'),p);cardPic(cardIcon(p),()=>{if($('#cdv'))cardDraw($('#cdv'),p)})};draw();
+    m.querySelector('#cdT').oninput=draw;m.querySelector('#cdI').onchange=draw;
+    m.querySelectorAll('[data-cv]').forEach(b=>b.onclick=()=>{draw();const t=S.info.canva[+b.dataset.cv];const txt=[p.card.title,...p.card.points].join('\n');window.open(t.url,'_blank','noopener');(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('大標和重點已複製，到 Canva 貼上就好',4000),()=>toast('複製失敗，請手動複製左邊的文字',4000))});
+    m.querySelector('#cdUp').onclick=()=>{draw();const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;toast('上傳中…',30000);try{const im=await imgLoad(f);const r=await imgUpload(im,`${p.date}_圖卡.jpg`);p.imgs=(p.imgs||[]).filter(x=>x.src!=='card');p.imgs.unshift({...r,src:'card',canva:true});if(['已審核','待主管審'].includes(p.status)){p.status='草稿';p.review=null}save();fbAutoKick();toast('已換成 Canva 圖卡');postView(id)}catch(e){toast('上傳失敗：'+e.message,5000)}};inp.click()};m.querySelector('#cdP').oninput=draw;m.querySelector('[data-x=c]').onclick=()=>postView(id);
     m.querySelector('#cdOk').onclick=async e=>{e.target.disabled=true;try{draw();await cardMake(p);if(p.status==='已審核'){p.status='草稿';p.review=null;save()}postView(id)}catch(err){toast(err.message,5000);e.target.disabled=false}}})}
 
 /* ---------- 列表 ---------- */
 function postsView(ed){const m=TAB.infoM||ym();const t=today();const list=S.info.posts.filter(p=>p.date.startsWith(m)).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||''));
   const cnt=s=>list.filter(p=>p.status===s).length;const boss=ROLE==='boss';
-  let h=`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">Facebook 粉專：${S.info.fbUrl?`<a href="${esc(S.info.fbUrl)}" target="_blank" rel="noopener">${esc(S.info.fbUrl.replace(/^https?:\/\/(www\.)?/,''))}</a>`:'<b>還沒設定粉專網址</b>'}<br><span class="mute">流程：Alex 寫稿 → Athena 初審（🟢 直接通過、🟡 送主管審、🔴 退回修改）→ 發文。每週一三五發文，每週一則專業文，節日另發祝福。</span></span>${ed?`<button class="btn sm" onclick="fbSet()">設定粉專網址</button><button class="btn sm" onclick="voiceEdit()">文風範例</button>`:''}</div>`;
+  let h=`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">Facebook 粉專：${S.info.fbUrl?`<a href="${esc(S.info.fbUrl)}" target="_blank" rel="noopener">${esc(S.info.fbUrl.replace(/^https?:\/\/(www\.)?/,''))}</a>`:'<b>還沒設定粉專網址</b>'}<br><span class="mute">流程：${S.info.autoAlex===false?'Alex 寫稿（自動寫稿已暫停）':'Alex 自動寫好未來 7 天的貼文'} → Athena 初審（🟢 直接通過、🟡 送主管審、🔴 退回修改）→ 發文。每週一三五發文，每週一則專業文，節日另發祝福。</span></span>${ed?`<button class="btn sm" onclick="fbSet()">設定粉專網址</button><button class="btn sm" onclick="voiceEdit()">文風範例</button>${ROLE==='boss'?`<button class="btn sm" onclick="S.info.autoAlex=S.info.autoAlex===false;save();render()">${S.info.autoAlex===false?'開啟自動寫稿':'暫停自動寫稿'}</button>`:''}`:''}</div>`;
   h+=fbBar(ed);
   h+=`<div class="bar"><button class="btn sm" onclick="TAB.infoM=shiftM('${m}',-1);render()">${I('left',16)}</button><input type="month" value="${m}" onchange="TAB.infoM=this.value;render()"><button class="btn sm" onclick="TAB.infoM=shiftM('${m}',1);render()">${I('right',16)}</button>${ed?`<button class="btn gold" onclick="genPosts('${m}')">產生本月排程（含節日）</button><button class="btn" onclick="editPost()">${I('plus',15)}單篇</button><button class="btn" onclick="editPost(null,'活動')">${I('plus',15)}活動貼文</button><button class="btn" onclick="editPost(null,'轉發')">${I('plus',15)}轉發公勝愛分享</button>`:''}<span class="sp"></span><span class="mute">待寫 ${cnt('規劃')}・草稿 ${cnt('草稿')}・待主管審 ${cnt('待主管審')}・已審核 ${cnt('已審核')}・已發 ${cnt('已發文')}</span></div>`;
   h+=table(['日期','類型','主題／內容','狀態',''],list.map(p=>{const k=pKind(p);const late=p.date<t&&!['已發文','取消'].includes(p.status);const busy=AL.busy[p.id];
@@ -271,4 +309,5 @@ function editPost(id,kind){const p=id?S.info.posts.find(x=>x.id===id):{date:toda
     log('貼文 '+o.date+' '+o.status);fbAutoKick()},id?`<button class="btn danger-t" onclick="closeModal();delPost('${id}')">刪除</button>`:'')}
 function delPost(id){confirmBox('確定刪除這則貼文？',()=>{const i=S.info.posts.findIndex(x=>x.id===id);if(i>=0)S.info.posts.splice(i,1);log('刪除貼文');fbAutoKick()})}
 function fbGo(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(!['已審核','已發文'].includes(p.status))toast('提醒：這則還沒通過審核',3500);const hits=S.info.banned.filter(w=>w&&(p.text||'').includes(w));copy(p.text||'');if(hits.length)toast('已複製，但含禁用詞：'+hits.join('、'));window.open(S.info.fbUrl||'https://www.facebook.com/','_blank','noopener')}
+function canvaEdit(){form('Canva 範本',[{k:'v',label:'一行一個範本：先寫名稱，空一格，再貼 Canva 的範本連結（在 Canva 範本按「分享」→「範本連結」複製）。例如：小知識 https://www.canva.com/design/…',type:'textarea',rows:6}],{v:(S.info.canva||[]).map(t=>t.name+' '+t.url).join('\n')},o=>{S.info.canva=(o.v||'').split('\n').map(l=>l.trim().match(/^(.+?)\s+(https:\/\/\S*canva\.\S+)$/)).filter(Boolean).map(m=>({name:m[1].slice(0,12),url:m[2]})).slice(0,6);log('更新 Canva 範本');toast(`已存 ${S.info.canva.length} 個範本`)})}
 function voiceEdit(){form('文風範例',[{k:'v',label:'貼 3～5 篇你喜歡的粉專貼文（我們自己的或別人的都可以），Alex 會模仿語氣。篇與篇之間空一行打 ---',type:'textarea',rows:12}],{v:S.info.voice||''},o=>{S.info.voice=(o.v||'').slice(0,6000);log('更新文風範例')})}
