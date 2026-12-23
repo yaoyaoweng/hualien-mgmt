@@ -76,12 +76,13 @@ const ALEX_SYS=`你是 Alex，公勝保險經紀人公司「花蓮業務中心�
 - 用台灣口語、繁體中文、全形標點，像在地保險顧問團隊在跟熟客聊天。可以用「我們」自稱。
 - 開頭直接丟一個具體的生活情境、一句對話或一個問題，例如花蓮常見的颱風、地震、騎機車通勤、走蘇花、陪長輩看病、小孩開學。不要每篇都用同一種開頭。
 - 禁用這些 AI 常見套話：「在這個快節奏的時代」「你是否曾經」「讓我們一起」「不僅……更……」「總之」「綜上所述」「值得一提的是」「無論是……還是……」「守護你的每一天」「為你的人生保駕護航」「一起來看看吧」。
-- 不要用破折號（——），不要整篇都是條列，不要每段都放 emoji（整篇最多 2 個），不要用「首先、其次、最後」。
-- 段落短，每段 1～3 句，段落之間空一行。句子長短要有變化，可以有一兩句很短的話。
+- 不要用破折號（——），不要每段都放 emoji（整篇最多 2 個），不要用「首先、其次、最後」。
+- 【最重要】文章要短，只畫重點，主要內容放在圖卡上。讀者滑手機只會看圖卡和前兩行，所以文字是圖卡的補充：一句生活情境開頭，接 2～3 個重點（可以用短短的條列或一句一行），再一句收尾。不要長篇解釋。
+- 段落短，每段 1～2 句，段落之間空一行。句子長短要有變化。
 - 可以有一點幽默或溫度，但不要浮誇，不要用驚嘆號連發。
 - 結尾自然收，可以邀請大家留言、分享經驗，或「有問題歡迎私訊我們」，但不要推銷、不要催促購買。
 - hashtag 最多 3 個，放最後一行，例如 #公勝花蓮 #保險小知識。
-- 字數：保險小知識 150～300 字；專業文 300～550 字；節日祝福 60～150 字；活動紀錄 120～250 字；轉發 40～100 字。
+- 字數（含 hashtag 以外的全部文字）：保險小知識 60～120 字；專業文 100～180 字；節日祝福 40～80 字；活動紀錄 80～150 字；轉發 40～80 字。寧可短，不要超過。
 
 【法規：一定要遵守，寫完自己檢查一次】
 - 不提任何特定保險公司的商品名稱、費率、預定利率、報酬率、分紅率，不做商品推銷（那需要公司核可）。
@@ -94,7 +95,7 @@ const ALEX_SYS=`你是 Alex，公勝保險經紀人公司「花蓮業務中心�
 - 照片裡的人不要寫出全名，客戶不要寫出可辨識的個資。
 
 【輸出】只輸出一個 JSON 物件，不要有其他文字：
-{"topic":"這篇的主題（12 字內）","text":"完整貼文內容（含 hashtag）","card":{"title":"圖卡大標（14 字內，口語）","points":["圖卡重點，2～4 條，每條 18 字內；節日祝福可以只給 1 條祝福語"]},"sources":["有用到的新聞或資料網址，沒有就空陣列"],"note":"給審稿的人一句話：哪裡你不太確定、需要確認"}`;
+{"topic":"這篇的主題（12 字內）","text":"完整貼文內容（含 hashtag）","card":{"title":"圖卡大標（14 字內，口語）","points":["圖卡重點，3～5 條，每條 22 字內，要寫出完整的重點內容，只看圖卡也看得懂；節日祝福可以只給 1～2 條祝福語"]},"sources":["有用到的新聞或資料網址，沒有就空陣列"],"note":"給審稿的人一句話：哪裡你不太確定、需要確認"}`;
 
 const ATH_SYS=`你是 Athena，公勝保險經紀人公司花蓮業務中心的秘書長，負責 Facebook 粉專貼文發出前的法規初審。依台灣以下規範檢查貼文：保險業招攬廣告自律規範、保險經紀人管理規則（第38條宣傳廣告須經公司核可、第49條禁止行為）、金融服務業從事廣告業務招攬及營業促銷活動辦法（第5條）、保險法第167條之1（境外保單）、財政部實質課稅原則、個人資料保護法、著作權法。
 
@@ -128,7 +129,7 @@ async function alexDraft(id,news){const p=S.info.posts.find(x=>x.id===id);if(!p)
     const j=await fbCall('claude',{system:ALEX_SYS,messages:[{role:'user',content:u}],max_tokens:4000,web:!!news,driveImgs:photos});
     const o=parseJ(j.text);if(!o.text)throw new Error('Alex 沒有寫出內容，請再試一次');
     p.text=String(o.text).trim();if(o.topic&&(!p.topic||/祝福$/.test(p.topic)&&k!=='節日'))p.topic=String(o.topic);if(!p.topic&&o.topic)p.topic=String(o.topic);
-    p.card=o.card&&o.card.title?{title:String(o.card.title),points:(o.card.points||[]).map(String).slice(0,4)}:p.card;
+    p.card=o.card&&o.card.title?{title:String(o.card.title),points:(o.card.points||[]).map(String).slice(0,5)}:p.card;
     p.sources=(o.sources||[]).filter(u=>/^https:\/\//.test(u)).slice(0,5);p.alexNote=String(o.note||'');
     if(['規劃','待主管審','已審核'].includes(p.status))p.status='草稿';p.review=null;p.by='Alex';p.at=new Date().toISOString();
     log('Alex 寫稿 '+p.date);save();
@@ -182,21 +183,20 @@ function cardDraw(cv,p){const k=pKind(p);const c=p.card||{title:p.topic||'',poin
     x.fillStyle=col;x.fillRect(W/2-60,y+10,120,6)}
   else{x.fillStyle=col;x.fillRect(0,0,W,18);
     x.font=`700 34px ${CARD_FONT}`;const lab=KIND_LABEL[k]+(k==='專業'&&p.pro?'・'+p.pro:'');const lw=x.measureText(lab).width+56;x.beginPath();x.roundRect(80,96,lw,64,32);x.fill();x.fillStyle='#fff';x.textBaseline='middle';x.fillText(lab,108,129);x.textBaseline='alphabetic';
-    let tf=92;x.font=`800 ${tf}px ${CARD_FONT}`;while(tf>66&&wrapText(x,c.title,920).length>2){tf-=6;x.font=`800 ${tf}px ${CARD_FONT}`}let T=wrapText(x,c.title,920).slice(0,3);const cm=String(c.title).split('，');if(T.length>1&&cm.length===2&&x.measureText(cm[0]+'，').width<=920&&x.measureText(cm[1]).width<=920)T=[cm[0]+'，',cm[1]];const tl=Math.round(tf*1.22);x.font=`500 54px ${CARD_FONT}`;const PL=(c.points||[]).slice(0,4).map(pt=>wrapText(x,pt,800).slice(0,2));
-    const hh=T.length*tl+90+PL.reduce((a,L)=>a+L.length*70+50,0)-50;let y=Math.max(300,200+(W-200-140-hh)/2+92);
+    let tf=92;x.font=`800 ${tf}px ${CARD_FONT}`;while(tf>66&&wrapText(x,c.title,920).length>2){tf-=6;x.font=`800 ${tf}px ${CARD_FONT}`}let T=wrapText(x,c.title,920).slice(0,3);const cm=String(c.title).split('，');if(T.length>1&&cm.length===2&&x.measureText(cm[0]+'，').width<=920&&x.measureText(cm[1]).width<=920)T=[cm[0]+'，',cm[1]];const tl=Math.round(tf*1.22);let pf=54,PL,hh;const pts=(c.points||[]).slice(0,5);for(;;){x.font=`500 ${pf}px ${CARD_FONT}`;PL=pts.map(pt=>wrapText(x,pt,800).slice(0,2));hh=T.length*tl+90+PL.reduce((a,L)=>a+L.length*Math.round(pf*1.3)+Math.round(pf*.9),0)-Math.round(pf*.9);if(hh<=W-200-140-60||pf<=38)break;pf-=2}const pl=Math.round(pf*1.3),pg=Math.round(pf*.9);let y=Math.max(300,200+(W-200-140-hh)/2+92);
     x.fillStyle='#1E2A28';x.font=`800 ${tf}px ${CARD_FONT}`;T.forEach((l,i)=>x.fillText(l,80,y+i*tl));
     y+=(T.length-1)*tl+50;x.fillStyle=col;x.fillRect(80,y,110,9);y+=110;
-    PL.forEach((L,i)=>{x.fillStyle=col;x.beginPath();x.arc(112,y-19,32,0,7);x.fill();x.fillStyle='#fff';x.font=`700 36px ${CARD_FONT}`;x.textAlign='center';x.fillText(i+1,112,y-6);x.textAlign='left';
-      x.fillStyle='#2B3533';x.font=`500 54px ${CARD_FONT}`;L.forEach((l,j)=>x.fillText(l,172,y+j*70));y+=L.length*70+50})}
+    PL.forEach((L,i)=>{x.fillStyle=col;x.beginPath();const cr=Math.round(pf*.56),cy=y-Math.round(pf*.35);x.arc(112,cy,cr,0,7);x.fill();x.fillStyle='#fff';x.font=`700 ${Math.round(cr*1.1)}px ${CARD_FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillText(i+1,112,cy+1);x.textBaseline='alphabetic';x.textAlign='left';
+      x.fillStyle='#2B3533';x.font=`500 ${pf}px ${CARD_FONT}`;L.forEach((l,j)=>x.fillText(l,172,y+j*pl));y+=L.length*pl+pg})}
   x.textAlign='left';x.fillStyle='#D9D2C5';x.fillRect(80,W-120,W-160,2);x.fillStyle='#1E2A28';x.font=`700 34px ${CARD_FONT}`;x.fillText('公勝保經　花蓮業務中心',80,W-62);
   if(k==='專業'&&p.pro!=='保險'||TAX_RE.test(p.text||'')){x.fillStyle='#8A8A80';x.font=`400 24px ${CARD_FONT}`;x.textAlign='right';x.fillText('※依現行法令整理，個案請洽專業人士',W-80,W-64);x.textAlign='left'}
   return cv}
 async function cardMake(p,quiet){const cv=cardDraw(document.createElement('canvas'),p);const r=await imgUpload(cv,`${p.date}_圖卡.jpg`);p.imgs=(p.imgs||[]).filter(x=>x.src!=='card');p.imgs.unshift({...r,src:'card'});save();fbAutoKick();if(!quiet)toast('圖卡已更新')}
 function cardEdit(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(!fbOn()){toast('要先由單位主管完成粉專小幫手第一步');return}const c=p.card||{title:p.topic||'',points:[]};
   modal(`<h2>知識圖卡</h2><div style="display:flex;gap:18px;flex-wrap:wrap"><canvas id="cdv" style="width:340px;height:340px;border-radius:12px;border:1px solid var(--line)"></canvas>
-  <div style="flex:1;min-width:240px"><label class="f"><span>大標（14 字內）</span><input id="cdT" value="${esc(c.title)}"></label><label class="f"><span>重點（一行一條，最多 4 條）</span><textarea id="cdP" rows="5">${esc((c.points||[]).join('\n'))}</textarea></label><p class="mute">修改後下方預覽會更新。</p></div></div>
+  <div style="flex:1;min-width:240px"><label class="f"><span>大標（14 字內）</span><input id="cdT" value="${esc(c.title)}"></label><label class="f"><span>重點（一行一條，最多 5 條）</span><textarea id="cdP" rows="5">${esc((c.points||[]).join('\n'))}</textarea></label><p class="mute">修改後下方預覽會更新。</p></div></div>
   <div class="acts"><button class="btn" data-x="c">取消</button><button class="btn p" id="cdOk">放進貼文</button></div>`,m=>{
-    const draw=()=>{p.card={title:$('#cdT').value.trim(),points:$('#cdP').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,4)};cardDraw($('#cdv'),p)};draw();
+    const draw=()=>{p.card={title:$('#cdT').value.trim(),points:$('#cdP').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,5)};cardDraw($('#cdv'),p)};draw();
     m.querySelector('#cdT').oninput=draw;m.querySelector('#cdP').oninput=draw;m.querySelector('[data-x=c]').onclick=()=>postView(id);
     m.querySelector('#cdOk').onclick=async e=>{e.target.disabled=true;try{draw();await cardMake(p);if(p.status==='已審核'){p.status='草稿';p.review=null;save()}postView(id)}catch(err){toast(err.message,5000);e.target.disabled=false}}})}
 
