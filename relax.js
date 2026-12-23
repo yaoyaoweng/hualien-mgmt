@@ -56,6 +56,7 @@ const Waves={x:null,vol:.6,
   stop(){const x=this.x;if(!x)return;this.x=null;clearTimeout(x.off);const t=x.c.currentTime;x.out.gain.cancelScheduledValues(t);x.out.gain.setTargetAtTime(0,t,.25);setTimeout(()=>x.c.close(),1500);this.paint()},
   toggle(){try{this.on()?this.stop():this.start()}catch(e){toast(e.message)}},
   /* 關掉視窗後繼續播，角落留一個停止鈕 */
-  paint(){let c=$('#rxChip');if(this.on()&&!c){c=document.createElement('button');c.id='rxChip';c.innerHTML='<i></i>海浪聲播放中<span>停止</span>';c.onclick=()=>this.stop();document.body.append(c)}else if(!this.on()&&c)c.remove();
+  paint(){Bgm.mix();let c=$('#rxChip'); // 海浪聲開著時背景音樂變小聲，停了再恢復
+    if(this.on()&&!c){c=document.createElement('button');c.id='rxChip';c.innerHTML='<i></i>海浪聲播放中<span>停止</span>';c.onclick=()=>this.stop();document.body.append(c)}else if(!this.on()&&c)c.remove();
     const b=$('#rxW');if(b){b.textContent=this.on()?'停止':'播放海浪聲';b.className='btn'+(this.on()?'':' pri');$('.rx-sea').classList.toggle('on',this.on());$('#rxN').textContent=this.on()?'關掉這個視窗也會繼續播，15 分鐘後自動停':'按下才會出聲，記得先看一下手機音量'}}};
 function rxWaves(){const on=Waves.on();return`<div class="rx-sea${on?' on':''}" aria-hidden="true"><i></i><i></i><i></i></div><p id="rxN">${on?'關掉這個視窗也會繼續播，15 分鐘後自動停':'按下才會出聲，記得先看一下手機音量'}</p><button class="btn${on?'':' pri'}" id="rxW" onclick="Waves.toggle()">${on?'停止':'播放海浪聲'}</button><label class="rx-v">音量<input type="range" min="0" max="1" step="0.05" value="${Waves.vol}" oninput="Waves.set(this.value)"></label>`}
