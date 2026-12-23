@@ -665,7 +665,7 @@ function render(){applyTheme();const root=$('#root');
   if(BOOT_VIEW){root.innerHTML=BOOT_VIEW;return}
   if(!CLOUD&&!S.team.bossHash){root.innerHTML=setupView();return}
   if(!canSee(R))R='dash';
-  root.innerHTML=shell(VIEWS[R]());if(R==='office')VoScene.mount();if(CLOUD)setSyncBadge(Sync.dirty?'pending':'ok')}
+  root.innerHTML=shell(VIEWS[R]());if(R==='office'){VoScene.mount();Vo3.mount()}if(CLOUD)setSyncBadge(Sync.dirty?'pending':'ok')}
 async function boot(){
   BOOT_VIEW=null;
   if(KEY_ERR){BOOT_VIEW=`<div class="auth"><div class="auth-card"><h2>設定錯誤</h2><p>config.js 放了 Secret／service_role 金鑰。這把金鑰能繞過所有權限，<b>絕對不能放在網頁裡</b>。</p><p>請立刻到 Supabase 後台 Settings → API Keys 把這把 Secret key 作廢重建，再把 config.js 改成 Publishable key。</p></div></div>`;render();return}
