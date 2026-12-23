@@ -76,7 +76,7 @@ function shell(inner){
   const me=CLOUD?(ME.display_name||ME.email):roleName(ROLE);
   const rl=GROUPS[ROLE]?GUI[ROLE].short+(CLOUD?'負責人':''):(ROLE_LABEL[ROLE]||'');
   const ini=(CLOUD?(ME.display_name||ME.email||'?'):(ROLE==='boss'?(S.team.bossName||'主'):GROUPS[ROLE]?GROUPS[ROLE].name:'訪')).trim().slice(0,1).toUpperCase();
-  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0)+(typeof rmDue==='function'&&rmDue()?1:0)+(typeof bdayAlert==='function'&&bdayAlert()?1:0)+(typeof maPending==='function'?maPending().length:0)+(typeof postPending==='function'?postPending().length:0)+(typeof ptAlert==='function'?ptAlert():0);
+  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0)+(typeof rmDue==='function'&&rmDue()?1:0)+(typeof bdayAlert==='function'&&bdayAlert()?1:0)+(typeof maPending==='function'?maPending().length:0)+(typeof postPending==='function'?postPending().length:0)+(typeof ptAlert==='function'?ptAlert():0)+(typeof tcAlert==='function'?tcAlert():0);
   const bn=[['dash','home','首頁'],['groups','grid','組別'],['cal','calendar','行事曆'],['event','clipboard','報名'],['me','person','我的']];
   return`<div class="app"><aside class="side">
    <div class="brand"><span class="logo">H</span><div><b>花蓮業務中心</b><small>TEAM WORKSPACE</small></div></div>
@@ -157,6 +157,7 @@ function vDash(){
     <div class="wl-p">${avatar(heroSlot,128,'wl-av')}<div class="wl-pn">${esc(hp.name)}</div><div class="wl-pt">${esc(heroSlot==='athena'?(hp.title||'秘書長'):GUI[heroSlot].short)}</div></div></section>`;
   o+=voDashCard();
   if(typeof athenaAuditNote==='function')o+=athenaAuditNote();
+  if(typeof tcCard==='function')o+=tcCard();
   if(typeof wkNote==='function')o+=wkNote();
   if(typeof propNote==='function')o+=propNote();
   if(typeof bdayNote==='function')o+=bdayNote();
@@ -285,7 +286,7 @@ function vBoss(){
   }
   if(tab==='team')h+=CLOUD?accountsView():teamLocalView();
   const tool=ATH_TOOLS.find(t=>t[0]===tab);
-  if(tool)h+=`<div class="bar"><span class="mute" id="tsBadge" data-k="${tool[3]}">${typeof tsStatus==='function'?tsStatus(tool[3]):''}</span><span class="sp"></span><a class="btn sm" href="tools/${tool[2]}/" target="_blank" rel="noopener">在新視窗開啟</a></div>${tool[0]==='audit'&&typeof athenaAuditBar==='function'?`<div class="note">${athenaAuditBar()}</div>`:''}<iframe class="toolf" src="tools/${tool[2]}/${tool[0]==='audit'&&TAB.audM?'#month='+TAB.audM:''}" title="${tool[1]}"></iframe>`;
+  if(tool)h+=`${tool[0]==='tclaim'&&typeof tcView==='function'?tcView():''}<div class="bar"><span class="mute" id="tsBadge" data-k="${tool[3]}">${typeof tsStatus==='function'?tsStatus(tool[3]):''}</span><span class="sp"></span><a class="btn sm" href="tools/${tool[2]}/" target="_blank" rel="noopener">在新視窗開啟</a></div>${tool[0]==='audit'&&typeof athenaAuditBar==='function'?`<div class="note">${athenaAuditBar()}</div>`:''}<iframe class="toolf" src="tools/${tool[2]}/${tool[0]==='audit'&&TAB.audM?'#month='+TAB.audM:tool[0]==='tclaim'&&typeof tcHash==='function'?tcHash():''}" title="${tool[1]}"></iframe>`;
   if(tab==='log'){
     if(CLOUD){h+=`<div id="auditBox"><div class="mute">讀取中…</div></div>`;setTimeout(loadAudit,0)}
     else h+=table(['時間','身分','動作'],S.log.slice(0,200).map(l=>[new Date(l.t).toLocaleString('zh-TW',{hour12:false}),esc(l.who),esc(l.msg)]),'沒有紀錄');

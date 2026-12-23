@@ -715,6 +715,16 @@ async function doSave(kind){
 $("dlDocx").onclick=()=>doSave("docx");
 $("dlHtml").onclick=()=>doSave("html");
 
+// 從平台「填請款單」帶進來的出差：空白表單直接帶入；已經有內容就接在後面，不蓋掉
+(()=>{ const m=location.hash.match(/^#trip=(.+)$/); if(!m) return; history.replaceState(null,"",location.pathname+location.search);
+  let x; try{ x=JSON.parse(decodeURIComponent(m[1])); }catch(e){ return; }
+  const D=/^\d{4}-\d{2}-\d{2}$/; if(!x||!D.test(x.s)||!D.test(x.e)) return; const t=String(x.t||"").slice(0,80);
+  if(S.demo){ S.trip=blankTrip(); S.legs=[blankLeg()]; S.demo=false; }
+  if(S.legs.some(l=>l.d1===x.s)) return;
+  if(!has(S.trip.reason)) S.trip.reason=t; else if(!S.trip.reason.includes(t)) S.trip.reason+="、"+t;
+  S.legs=S.legs.filter(l=>Object.entries(l).some(([k,v])=>k!=="mode"&&has(v)));
+  S.legs.push({...blankLeg(),d1:x.s,from:"花蓮"},{...blankLeg(),d1:x.e,to:"花蓮"}); save();
+})();
 bindStatic(); renderRoutes(); renderLegs(); renderPreview();
 (()=>{ let saved=null; try{ saved=localStorage.getItem(KEY); }catch(e){} if(!saved) $("setBox").open=true; })();
 </script>
