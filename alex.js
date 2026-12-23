@@ -63,7 +63,6 @@ const ATH_RULES=[
 const TAX_RE=/遺產稅|贈與稅|所得稅|最低稅負|繼承|遺囑|信託|特留分|實質課稅|節稅|稅負|民法/;
 function athenaRules(p){const t=p.text||'';const out=[];
   ATH_RULES.forEach(r=>{const m=t.match(r.re);if(m)out.push({level:r.lv,quote:m[0],why:r.why+'（'+r.law+'）',fix:r.fix,src:'rule'})});
-  S.info.banned.filter(w=>w&&t.includes(w)&&!out.some(o=>o.quote.includes(w))).forEach(w=>out.push({level:'red',quote:w,why:'禁用詞表',fix:S.info.alts[w]?'改成「'+S.info.alts[w]+'」':'刪除或改寫',src:'rule'}));
   if((TAX_RE.test(t)||(pKind(p)==='專業'&&p.pro!=='保險'))&&!/個案|專業(人士|會計師|律師)|現行法令/.test(t))out.push({level:'yellow',quote:'（缺免責說明）',why:'稅務、法律、傳承內容要加免責說明',fix:'按「加上免責說明」',src:'rule',addNote:1});
   if((p.imgs||[]).some(x=>x.src==='photo')&&!p.consent)out.push({level:'yellow',quote:'（照片）',why:'照片裡如果有可辨識的客戶或同仁，要先取得本人同意（個資法）',fix:'確認同意後在編輯貼文勾選「已取得同意」',src:'rule'});
   if(pKind(p)==='轉發'&&!/^https:\/\//.test(p.shareUrl||''))out.push({level:'yellow',quote:'（缺連結）',why:'轉發貼文要貼上公勝愛分享的貼文連結',fix:'在編輯貼文填入連結',src:'rule'});
@@ -330,6 +329,6 @@ function editPost(id,kind){const p=id?S.info.posts.find(x=>x.id===id):{date:toda
     else{if(o.text&&o.status==='規劃')o.status='草稿';S.info.posts.push({id:uid(),...o})}
     log('貼文 '+o.date+' '+o.status);fbAutoKick()},id?`<button class="btn danger-t" onclick="closeModal();delPost('${id}')">刪除</button>`:'')}
 function delPost(id){confirmBox('確定刪除這則貼文？',()=>{const i=S.info.posts.findIndex(x=>x.id===id);if(i>=0)S.info.posts.splice(i,1);log('刪除貼文');fbAutoKick()})}
-function fbGo(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(!['已審核','已發文'].includes(p.status))toast('提醒：這則還沒通過審核',3500);const hits=S.info.banned.filter(w=>w&&(p.text||'').includes(w));copy(p.text||'');if(hits.length)toast('已複製，但含禁用詞：'+hits.join('、'));window.open(S.info.fbUrl||'https://www.facebook.com/','_blank','noopener')}
+function fbGo(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(!['已審核','已發文'].includes(p.status))toast('提醒：這則還沒通過審核',3500);copy(p.text||'');window.open(S.info.fbUrl||'https://www.facebook.com/','_blank','noopener')}
 function canvaEdit(){form('Canva 範本',[{k:'v',label:'一行一個範本：先寫名稱，空一格，再貼 Canva 的範本連結（在 Canva 範本按「分享」→「範本連結」複製）。例如：小知識 https://www.canva.com/design/…',type:'textarea',rows:6}],{v:(S.info.canva||[]).map(t=>t.name+' '+t.url).join('\n')},o=>{S.info.canva=(o.v||'').split('\n').map(l=>l.trim().match(/^(.+?)\s+(https:\/\/\S*canva\.\S+)$/)).filter(Boolean).map(m=>({name:m[1].slice(0,12),url:m[2]})).slice(0,6);log('更新 Canva 範本');toast(`已存 ${S.info.canva.length} 個範本`)})}
 function voiceEdit(){form('文風範例',[{k:'v',label:'貼 3～5 篇你喜歡的粉專貼文（我們自己的或別人的都可以），Alex 會模仿語氣。篇與篇之間空一行打 ---',type:'textarea',rows:12}],{v:S.info.voice||''},o=>{S.info.voice=(o.v||'').slice(0,6000);log('更新文風範例')})}
