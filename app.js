@@ -551,10 +551,11 @@ function finPrint(){const f=FUNDS.includes(TAB.fund)?TAB.fund:'公基金',y=TAB.
 
 /* ========== 資訊推動組 ========== */
 function vInfo(){
-  const ed=can('info');let h=personaHead('info')+lockNote('info')+tabs('info',[['posts','FB 粉專發文'],['mobile','行動投保率'],['maudit','媒體查核表']],'posts');const tab=TAB.info==='check'?'posts':TAB.info||'posts';
+  const ed=can('info');let h=personaHead('info')+lockNote('info')+tabs('info',[['posts','FB 粉專發文'],['mobile','行動投保率'],['maudit','媒體查核表'],['video','短影音']],'posts');const tab=TAB.info==='check'?'posts':TAB.info||'posts';
   if(tab==='mobile')h+=mobView(ed);
   if(tab==='maudit')h+=maView(ed);
   if(tab==='posts')h+=postsView(ed);
+  if(tab==='video')h+=vidStudioView(ed);
   return h}
 function fbSet(){form('Facebook 粉專網址',[{k:'u',label:'粉專網址（例：https://www.facebook.com/你的粉專）'}],{u:S.info.fbUrl||''},o=>{const u=(o.u||'').trim();if(u&&!/^https:\/\/(www\.|m\.)?(facebook|fb)\.com\//.test(u)){toast('請貼 facebook.com 開頭的網址');return false}S.info.fbUrl=u;log('設定粉專網址')})}
 function fbDone(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;form('標記已發文',[{k:'link',label:'貼文連結（選填，貼上 FB 貼文網址）'}],{link:p.link||''},o=>{const lk=(o.link||'').trim();if(lk&&!/^https:\/\//.test(lk)){toast('連結要是 https:// 開頭');return false}p.status='已發文';p.link=lk;log('已發文 '+p.date);if(typeof fbAutoKick==='function')fbAutoKick()})}
