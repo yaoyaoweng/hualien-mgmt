@@ -129,6 +129,7 @@ export function makePerson(slot,{K=1.16}={}){
       else if(rd)T0.set(sg*.115,.13,.235);
       else if(a==='cup'&&i){const q=smoothstep(Math.sin(t*.55),.72,.95);T0.set(lerp(.17,.045,q),lerp(.2,.51,q),lerp(.25,.225,q))}
       else if(a==='phone'&&i)T0.set(.135,.585,.05);
+      else if(a==='stretch'&&w<.3){const q=smoothstep(Math.sin(t*.8),-.55,.5);T0.set(sg*lerp(.2,.07,q)+.05*q*Math.sin(t*.4),lerp(.1,.93,q),lerp(.16,.03,q))} // 雙手往上伸，再放下
       else if(a==='wave'&&i)T0.set(.3+.055*Math.sin(t*9),.66,.12);
       else if(talk&&w<.3){const g=.5+.5*Math.sin(t*1.5+i*2.2);if(a==='present'&&i)T0.set(.36,.33+.05*Math.sin(t*1.3),.2);else T0.set(sg*(.16+.07*g),.16+.09*g,.26)}
       const r=w>.5?16:7;A.cur.x=damp(A.cur.x,T0.x,r,dt);A.cur.y=damp(A.cur.y,T0.y,typ?20:r,dt);A.cur.z=damp(A.cur.z,T0.z,r,dt);arm2(A,A.cur);A.ha.rotation.x=typ||rd?-.5:0});
