@@ -1,5 +1,5 @@
-const CACHE='hl-mgmt-v2.19.1';
-const FILES=['./','./index.html','./config.js','./core.js','./backend.js','./personas.js','./cal.js','./gcal.js','./remind.js','./cert.js','./orgclaim.js','./evdocs.js','./finrep.js','./weekly.js','./info2.js','./fbauto.js','./alex.js','./privacy.html','./min.js','./office.js','./office.css','./app.js','./toolsync.js','./athena-audit.js','./lib/supabase.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png','./icons/apple-touch-icon.png','./icons/favicon-64.png'];
+const CACHE='hl-mgmt-v2.22.0';
+const FILES=['./','./index.html','./config.js','./core.js','./backend.js','./personas.js','./cal.js','./gcal.js','./remind.js','./cert.js','./orgclaim.js','./evdocs.js','./finrep.js','./weekly.js','./info2.js','./fbauto.js','./alex.js','./poster.js','./privacy.html','./min.js','./office.js','./office.css','./app.js','./toolsync.js','./athena-audit.js','./lib/supabase.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png','./icons/apple-touch-icon.png','./icons/favicon-64.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
