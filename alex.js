@@ -292,6 +292,7 @@ function postView(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;const
     ${p.kind==='轉發'&&p.shareUrl?`<div class="mute" style="margin-top:8px;font-size:12.5px">🔗 ${esc(p.shareUrl)}</div>`:''}
     ${(p.imgs||[]).length?`<div style="margin-top:10px">${imgs}</div>`:''}
     ${ed&&p.status!=='已發文'?`<div class="bar" style="margin:8px 0 0">${k!=='轉發'?`<button class="btn sm" onclick="postPhotos('${id}')">上傳照片</button><button class="btn sm" onclick="cardEdit('${id}')">${(p.imgs||[]).some(x=>x.src==='card')?'修改圖卡':'做知識圖卡'}</button>`:''}</div>`:''}
+    ${ed&&pKind(p)!=='轉發'?`<div class="bar" style="margin:6px 0 0"><button class="btn sm gold" onclick="vidMake('${id}')">🎬 做成短影音</button><button class="btn sm" onclick="scriptMake('${id}')">${p.script?'看拍攝腳本':'請 Alex 寫拍攝腳本'}</button></div>`:''}
   </div>
   <div style="flex:1 1 260px;min-width:240px">
     <h3 style="margin:0 0 6px">審核</h3><div>${esc(p.status)} ${rv&&rv.level?lvTag(rv.level):''}${rv&&rv.boss?` ・主管${esc(rv.boss)}`:''}</div>
