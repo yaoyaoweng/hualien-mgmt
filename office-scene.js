@@ -129,7 +129,7 @@ const VoScene={el:null,actors:{},period:null,timer:null,sx:null,
   resetActors(){for(const s in this.actors){this.stop(this.actors[s]);this.actors[s].el.remove()}this.actors={};if(this.el&&this.el.isConnected)this.syncActors()},
   syncActors(){if(!this.el)return;for(const slot in Poses.data){if(this.actors[slot])continue;
       const b=document.createElement('button');b.type='button';b.className='vs-actor';b.tabIndex=-1;b.setAttribute('aria-hidden','true');b.dataset.slot=slot;b.innerHTML='<i></i><span><img alt="" draggable="false"><u></u></span>';
-      const r=VO_ROOMS.find(x=>voPid(x)===slot);b.onclick=()=>voOpen(r.id);
+      const r=VO_ROOMS.find(x=>voPid(x)===slot);b.onclick=()=>voShow(r.id);
       const a=this.actors[slot]={slot,el:b,at:null,last:0};this.el.append(b);const[x,y,p,k]=VO_SCENE.home[slot][0];a.at='h0';this.place(a,x,y,p,k)}
     this.el.classList.toggle('vs-still',!this.motion());if(!this.motion())this.settle()},
   /* 腳底定位：腳點固定在 (x, y)，圖片依自己的腳點座標反推位置 */

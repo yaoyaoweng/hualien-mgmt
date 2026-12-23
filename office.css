@@ -120,6 +120,20 @@
 .vo-plan{display:flex;gap:6px;flex-wrap:wrap}.vo-small{font-size:12.5px;margin:10px 0 0}
 .vo-rm textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--card);color:var(--ink)}
 
+/* 高清版：切換列與房間畫面 */
+.vo-strip{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;padding:5px;margin-bottom:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.vo-strip button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px 5px;border:0;border-radius:10px;background:none;color:var(--ink2);font:inherit;font-size:12px;line-height:1.3;white-space:nowrap;cursor:pointer}
+.vo-strip button:hover{background:var(--soft)}.vo-strip button.on{background:var(--brand);color:#fff;font-weight:600}.vo-strip button.on .av{box-shadow:0 0 0 2px #fff}.vo-strip button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.vo-si{position:relative;display:inline-flex}.vo-si .vo-bd{position:absolute;right:-9px;top:-5px;min-width:16px;height:16px;padding:0 4px;font-size:10px;font-style:normal}
+.in-room .vo-pn{display:none}
+.vo-room{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+.vo-ri{position:relative;aspect-ratio:1672/941;overflow:hidden;border-radius:18px;background:#E9E1D3;box-shadow:0 10px 30px rgba(52,51,47,.12);touch-action:pan-y}
+.vo-ri>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:voFade .22s ease-out}.vo-ri>img.lo{filter:blur(3px);animation:none}@keyframes voFade{from{opacity:0}}
+.vo-ar{position:absolute;top:50%;width:46px;height:46px;margin-top:-23px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(253,251,246,.9);color:#34332F;cursor:pointer;box-shadow:0 3px 12px rgba(40,30,20,.3)}.vo-ar.l{left:14px;transform:scaleX(-1)}.vo-ar.r{right:14px}.vo-ar:hover{background:#fff}.vo-ar:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.vo-side{padding:16px 18px 18px}.vo-side .vo-rm-h{margin:0}.vo-side .vo-rm-h .grow,.vo-side .vo-rm-h .vo-st{padding-top:0;margin-top:0}.vo-side .vo-rm-h{flex-wrap:wrap}.vo-side .vo-en{display:block;margin:0}.vo-note{font-size:14px;line-height:1.7;white-space:pre-wrap;margin-bottom:8px}
+@media (max-width:1180px){.vo-room{grid-template-columns:1fr}.vo-side .vo-acts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1000px){.vo-strip{display:flex;overflow-x:auto;scrollbar-width:none}.vo-strip::-webkit-scrollbar{display:none}.vo-strip button{flex:0 0 66px}}
+
 /* 手機：可左右滑動的全景＋兩欄房間卡片 */
 .vo-m{display:none}
 .vo-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
@@ -138,14 +152,15 @@
   .vo-m{display:block}.vo-scroll{margin:0 -14px;border-radius:0;max-width:none}.vo-stage{width:max(100%,820px);max-width:1672px}
   .vo-top{align-items:center;margin-bottom:10px}.vo-top .btn{width:100%;justify-content:center}.vo-h{font-size:18px}
   .vo-ctl{margin-bottom:10px}.vo-seg button{padding:6px 10px;min-height:36px}
-  .vo-swipe{display:inline}
+  .vo-swipe{display:inline}.vo-kb{display:none}
+  .vo-strip{margin:0 -14px 10px;border-radius:0;border-width:1px 0}.vo-ri{margin:0 -14px;border-radius:0}.vo-ar{width:40px;height:40px;margin-top:-20px}.vo-ar.l{left:8px}.vo-ar.r{right:8px}.vo-side .vo-acts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .vo-bot{grid-template-columns:1fr}.vo-tl{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 /* 手機橫放：高度很小，收起重複的按鈕與英文字，讓全景先出現 */
 @media (max-height:500px) and (orientation:landscape){.vo-top>.btn,.vo-top .en-k{display:none}.vo-top{margin-bottom:8px}.vo-h{font-size:16px;margin:0}.vo-ctl{margin-bottom:8px}.vo-stage{width:max(100%,740px)}
   .vo-rm-img{width:106vh;margin:0 auto;border-radius:0 0 12px 12px}.vo-rm-h{margin-top:0}.vo-rm-h .grow{padding-top:8px}.vo-rm-h .vo-st{margin-top:8px}}
 @media (max-width:420px){.top .modebtn span{display:none}}
-@media (prefers-reduced-motion:reduce){.vo-pill,.vo-hs::before,.vs-actor{transition:none}.vs-actor img,.vs-actor u,.vs-bg.vs-in{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.vo-pill,.vo-hs::before,.vs-actor{transition:none}.vs-actor img,.vs-actor u,.vs-bg.vs-in,.vo-ri>img{animation:none!important}}
 
 /* ---------- 幕僚團隊（crew.js） ---------- */
 .cw-top{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:14px}.cw-top .sp{flex:1}
