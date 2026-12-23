@@ -81,12 +81,12 @@ function shell(inner){
   return`<div class="app"><aside class="side">
    <div class="brand"><span class="logo">H</span><div><b>花蓮業務中心</b><small>TEAM WORKSPACE</small></div></div>
    <nav class="nav">${['dash','office','cal'].map(navItem).join('')}<div class="sep">組別工作空間</div>${['boss',...GK].map(navItem).join('')}<div class="sep">共用</div>${['event','roster'].map(navItem).join('')}<div class="sep">個人</div>${['ai','settings'].map(navItem).join('')}</nav>
-   <div class="me" onclick="${CLOUD?'accountMenu()':'switchRole()'}"><span class="ini">${esc(ini)}</span><span><b>${esc(me)}</b><small>${esc(rl)}</small></span></div>
+   <div class="me" onclick="${CLOUD?'accountMenu()':'switchRole()'}">${selfPic('ini')||`<span class="ini">${esc(ini)}</span>`}<span><b>${esc(me)}</b><small>${esc(rl)}</small></span></div>
    <div class="sidefoot">v${VER}・${CLOUD?'雲端版':'本機試用模式'}</div></aside>
   <div class="main"><header class="top"><div class="tb-brand"><span class="logo sm">H</span><b>花蓮業務中心</b></div><h1>${R==='dash'?'':ROUTES[R]}</h1>${CLOUD?'<span id="syncBadge" class="sync" data-st="ok">已同步</span>':''}
    <button class="modebtn" onclick="voToggle()" title="${R==='office'?'切換到一般工作模式':'切換到虛擬辦公室'}">${R==='office'?I('grid',17)+'<span>工作模式</span>':I('building',17)+'<span>虛擬辦公室</span>'}</button>
    ${ROLE==='boss'||GROUPS[ROLE]?`<button class="bell" aria-label="提醒 ${alerts} 件" onclick="bellGo()">${I('bell',18)}${alerts?`<span class="bdot">${alerts}</span>`:''}</button>`:''}
-   <button class="chip" onclick="${CLOUD?'accountMenu()':'switchRole()'}"><span class="ini sm">${esc(ini)}</span><span class="chip-t">${esc(me)}</span></button></header>
+   <button class="chip" onclick="${CLOUD?'accountMenu()':'switchRole()'}">${selfPic('ini sm')||`<span class="ini sm">${esc(ini)}</span>`}<span class="chip-t">${esc(me)}</span></button></header>
   <main class="content">${inner}</main></div></div>
   <nav class="bnav">${bn.map(([k,ic,tx])=>{const on=k==='groups'?(GROUPS[R]||R==='boss'):k==='me'?(R==='ai'||R==='settings'):R===k;return`<a class="${on?'on':''}" onclick="${k==='groups'?'groupSheet()':k==='me'?'meSheet()':`go('${k}')`}">${I(ic,22)}<span>${tx}</span></a>`}).join('')}</nav>`;
 }
@@ -600,19 +600,22 @@ function printPlan(eid){const p=S.event.events.find(x=>x.id===eid);printHTML('�
 function vAI(){
   let h=`<div class="ghead" style="--gc:#244B43;--gl:#DCE7DE"><span class="nic g lg">${I('person',22)}</span><div class="grow"><h2>我的幕僚</h2><div class="mute">自訂每一組幕僚的名字、肖像與個性。只影響你自己的畫面，不會改變任何組別的功能、資料或權限。</div></div></div>`;
   h+=`<div class="bar"><button class="btn" onclick="importPersonaFile()">匯入人物包</button><button class="btn" onclick="exportPersonaPack()">匯出我的人物包</button><span class="sp"></span><span class="mute">肖像生成服務：尚未串接</span></div>`;
-  h+=`<div class="pgrid">${SLOTS.map(s=>{const p=persona(s.slot);const custom=!!Prefs.get(s.slot);return`<div class="card pedit" style="--gc:${s.color}"><div class="pe-top">${avatar(s.slot,56)}<div class="grow"><small class="gname"><span class="gdot"></span>${s.slot==='athena'?'秘書長（任務與管理）':s.dept}</small><b>${esc(p.name)}</b><div class="mute">${esc([p.title,p.gender,p.nationality,p.age?p.age+' 歲':''].filter(Boolean).join('・'))}${custom?'':'・系統預設'}</div></div></div>
+  const mine=!!Portraits.urls[SELF]||!!((Prefs.get('_poses')||{}).slots||{})[SELF];
+  h+=`<div class="pgrid"><div class="card pedit" style="--gc:#C6AF89"><div class="pe-top">${voHead(VO_ROOM['my-office'],56)}<div class="grow"><small class="gname"><span class="gdot"></span>我自己</small><b>${esc(voWho()||'我')}</b><div class="mute">${mine?'已放上形象照':'尚未放上形象照'}</div></div></div>
+    <dl class="pe-body"><div><dt>用途</dt><dd>顯示在你的頭像和虛擬辦公室裡「我的辦公室」，只有你自己看得到</dd></div></dl>
+    <div class="bar" style="margin:12px 0 0"><button class="btn sm" onclick="pickPortrait('${SELF}')">換形象照</button>${mine?`<button class="btn sm ghost danger-t" onclick="resetPersona('${SELF}')">移除</button>`:''}</div></div>${SLOTS.map(s=>{const p=persona(s.slot);const custom=!!Prefs.get(s.slot);return`<div class="card pedit" style="--gc:${s.color}"><div class="pe-top">${avatar(s.slot,56)}<div class="grow"><small class="gname"><span class="gdot"></span>${s.slot==='athena'?'秘書長（任務與管理）':s.dept}</small><b>${esc(p.name)}</b><div class="mute">${esc([p.title,p.gender,p.nationality,p.age?p.age+' 歲':''].filter(Boolean).join('・'))}${custom?'':'・系統預設'}</div></div></div>
     <dl class="pe-body">${p.personality?`<div><dt>個性</dt><dd>${esc(p.personality)}</dd></div>`:''}${p.skills?`<div><dt>專長</dt><dd>${esc(p.skills)}</dd></div>`:''}${p.tone?`<div><dt>語氣</dt><dd>${esc(p.tone)}</dd></div>`:''}${p.address?`<div><dt>稱呼你</dt><dd>${esc(p.address)}</dd></div>`:''}${p.belief?`<div><dt>信念</dt><dd>${esc(p.belief)}</dd></div>`:''}</dl>
     <div class="bar" style="margin:12px 0 0"><button class="btn sm" onclick="editPersona('${s.slot}')">${I('pen',14)}編輯</button><button class="btn sm" onclick="pickPortrait('${s.slot}')">換肖像</button>${custom?`<button class="btn sm ghost danger-t" onclick="resetPersona('${s.slot}')">恢復預設</button>`:''}</div></div>`}).join('')}</div>`;
   return h}
 function editPersona(slot){const p=persona(slot);form('編輯 '+SLOT[slot].dept+' 幕僚',[{k:'name',label:'名字',req:1,half:1},{k:'title',label:'職稱',half:1},{k:'gender',label:'性別',type:'select',opts:['','女','男','不指定'],half:1},{k:'nationality',label:'國籍風格',half:1},{k:'age',label:'年齡',half:1},{k:'address',label:'怎麼稱呼你',half:1,ph:'例如：老闆、總監'},{k:'look',label:'外型描述'},{k:'personality',label:'個性'},{k:'skills',label:'專長'},{k:'tone',label:'溝通語氣'},{k:'belief',label:'核心信念'}],p,o=>{const cur=Prefs.get(slot)||{};Prefs.put(slot,{...cur,...o}).then(()=>{toast('已儲存');render()}).catch(e=>toast('儲存失敗：'+e.message))})}
-function resetPersona(slot){confirmBox('把這位幕僚恢復成系統預設？（名字、設定、肖像與動作圖都會清除）',async()=>{await Portraits.clear(slot);await Poses.clear(slot);delete Prefs.data[slot];if(CLOUD&&ME){await SB.from('user_settings').delete().eq('user_id',ME.id).eq('slot',slot)}else localStorage.setItem('hl_user_settings',JSON.stringify(Prefs.data));render()})}
+function resetPersona(slot){confirmBox(slot===SELF?'移除你的形象照與動作圖？（只影響你自己的畫面）':'把這位幕僚恢復成系統預設？（名字、設定、肖像與動作圖都會清除）',async()=>{await Portraits.clear(slot);await Poses.clear(slot);delete Prefs.data[slot];if(CLOUD&&ME){await SB.from('user_settings').delete().eq('user_id',ME.id).eq('slot',slot)}else localStorage.setItem('hl_user_settings',JSON.stringify(Prefs.data));render()})}
 function pickPortrait(slot){modal(`<h2>換肖像</h2><p class="mute">請上傳你有權使用的圖片（建議使用自行生成或有授權的圖片），不要上傳他人照片。</p><input type="file" id="pp" accept="image/*"><div id="lib" style="margin-top:12px"></div><div class="acts"><button class="btn" onclick="closeModal()">取消</button><button class="btn p" id="ppok">上傳</button></div>`,async m=>{
   m.querySelector('#ppok').onclick=async()=>{const f=m.querySelector('#pp').files[0];if(!f){toast('請選擇圖片');return}try{const b=await normalizePortrait(f);await Portraits.put(slot,b);await Prefs.put(slot,{...(Prefs.get(slot)||{}),portrait:'own'});closeModal();render();toast('已更新肖像')}catch(e){toast('上傳失敗：'+e.message)}};
   const box=m.querySelector('#lib');if(!CLOUD){box.innerHTML='<p class="mute">形象庫：雲端版才提供。</p>';return}
   try{const files=await Cloud.list('library');if(!files.length){box.innerHTML='<p class="mute">形象庫尚未建立（由最高管理員上傳）。</p>';return}
     box.innerHTML='<div class="sec-h">形象庫</div><div class="libgrid">'+files.map(f=>`<button class="libi" data-n="${esc(f.name)}">${esc(f.name.replace(/\.[^.]+$/,''))}</button>`).join('')+'</div>';
     box.querySelectorAll('.libi').forEach(async b=>{try{const blob=await Cloud.download('library',b.dataset.n);b.style.backgroundImage=`url(${URL.createObjectURL(blob)})`;b.onclick=async()=>{await IDB.set(Portraits.key(slot),blob);Portraits.setUrl(slot,blob);await Prefs.put(slot,{...(Prefs.get(slot)||{}),portrait:'library:'+b.dataset.n});closeModal();render()}}catch(e){}})}catch(e){box.innerHTML=`<p class="mute">形象庫讀取失敗：${esc(e.message)}</p>`}})}
-function importPersonaFile(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{const n=await importPersonaPack(JSON.parse(await i.files[0].text()));toast('已匯入 '+n+' 位幕僚');render()}catch(e){toast(e.message||'檔案格式不正確')}};i.click()}
+function importPersonaFile(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{const n=await importPersonaPack(JSON.parse(await i.files[0].text()));toast('已匯入 '+n+' 位人物');render()}catch(e){toast(e.message||'檔案格式不正確')}};i.click()}
 
 /* ========== 設定 ========== */
 function vSettings(){
@@ -669,7 +672,7 @@ function render(){applyTheme();const root=$('#root');
 async function boot(){
   BOOT_VIEW=null;
   if(KEY_ERR){BOOT_VIEW=`<div class="auth"><div class="auth-card"><h2>設定錯誤</h2><p>config.js 放了 Secret／service_role 金鑰。這把金鑰能繞過所有權限，<b>絕對不能放在網頁裡</b>。</p><p>請立刻到 Supabase 後台 Settings → API Keys 把這把 Secret key 作廢重建，再把 config.js 改成 Publishable key。</p></div></div>`;render();return}
-  if(!CLOUD){await Prefs.load();voStartRoute();await Portraits.loadAll(SLOTS.map(s=>s.slot));render();return}
+  if(!CLOUD){await Prefs.load();voStartRoute();await Portraits.loadAll(PEOPLE);render();return}
   try{
     const ses=await Cloud.session();
     if(!ses){BOOT_VIEW=loginView();render();return}
@@ -679,7 +682,7 @@ async function boot(){
     if(!me.active){BOOT_VIEW=inactiveView();render();return}
     if(me.role!=='admin'&&!(await Cloud.hasAdmin())){BOOT_VIEW=claimView();render();return}
     setRole(roleFromProfile(me));
-    await Prefs.load();voStartRoute();await Portraits.loadAll(SLOTS.map(s=>s.slot));
+    await Prefs.load();voStartRoute();await Portraits.loadAll(PEOPLE);
     try{await Cloud.pull()}catch(e){const c=localStorage.getItem('hl_cloud_cache_'+me.id);if(c){S=migrate(JSON.parse(c));toast('目前離線，顯示上次同步的資料',3500)}else throw e}
     render();
   }catch(e){console.error(e);BOOT_VIEW=loginView('連線失敗：'+esc(e.message||''));render()}

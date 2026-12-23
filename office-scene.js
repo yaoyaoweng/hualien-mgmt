@@ -10,9 +10,10 @@ const VO_SCENE={w:1672,h:941,dir:'office/v2/',
   standH:.078,sitR:.72,                       // 站姿高＝全景寬的 7.8%，坐姿為站姿的 72%
   scale:y=>y<600?.8+Math.max(0,y-255)/345*.2:1+(y-600)/300*.08,   // 越靠後方越小
   /* 遮擋：b 是物件落地線。人物腳點在它之前（y 較大）就畫在前面，否則被它擋住 */
-  occ:[{id:'athena-desk',b:258,x:973,y:211,w:149,h:48},{id:'booth',b:600,x:508,y:400,w:172,h:202},{id:'lounge-shrub',b:646,x:756,y:589,w:72,h:53},{id:'elena-shrub',b:745,x:1504,y:632,w:125,h:111},{id:'reception',b:832,x:696,y:714,w:313,h:120}],
+  occ:[{id:'my-desk',b:259,x:580,y:211,w:155,h:50},{id:'athena-desk',b:258,x:973,y:211,w:149,h:48},{id:'booth',b:600,x:508,y:400,w:172,h:202},{id:'lounge-shrub',b:646,x:756,y:589,w:72,h:53},{id:'elena-shrub',b:745,x:1504,y:632,w:125,h:111},{id:'reception',b:832,x:696,y:714,w:313,h:120}],
   /* 各人自己的位置：第一個是預設；[x, y, 姿勢, 縮放修正] */
-  home:{athena:[[1047,243,'sit'],[1090,284,'read'],[1004,284,'meeting']],
+  home:{self:[[647,243,'sit'],[556,272,'read'],[628,286,'talk'],[560,276,'stand']],
+    athena:[[1047,243,'sit'],[1090,284,'read'],[1004,284,'meeting']],
     edu:[[428,363,'meeting'],[452,428,'sit'],[272,364,'stand']],
     org:[[1462,389,'talk'],[1312,388,'sit'],[1345,388,'stand']],
     biz:[[1457,513,'meeting',.78],[1385,513,'stand',.78],[1290,514,'sit',.82]],
@@ -35,7 +36,7 @@ const Poses={data:{},_at:null,
   async gait(slot){const q=this.data[slot]&&this.data[slot].walk;if(!q||q.gait)return;try{q.gait=await VoGait.sheet(slot,q)}catch(e){console.warn('走路動作產生失敗，改用單張圖',slot,e)}},
   drop(slot){const o=this.data[slot];if(o){for(const p in o)URL.revokeObjectURL(o[p].url);if(o.walk&&o.walk.gait)URL.revokeObjectURL(o.walk.gait.url)}delete this.data[slot]},
   async putAll(poses){const at=Date.now(),done=[];
-    for(const s of SLOTS.map(x=>x.slot)){const d=poses[s];if(!d)continue;this.check(d);
+    for(const s of PEOPLE){const d=poses[s];if(!d)continue;this.check(d);
       if(CLOUD&&ME)await Cloud.upload('portraits',this.path(s),new Blob([JSON.stringify(d)],{type:'application/json'}));
       await IDB.set(this.key(s),{at,d});this.set(s,d);await this.gait(s);done.push(s)}
     if(done.length){const cur=(Prefs.get('_poses')||{}).slots||{};await Prefs.put('_poses',{slots:{...cur,...Object.fromEntries(done.map(s=>[s,at]))}})}
@@ -50,14 +51,15 @@ const Poses={data:{},_at:null,
     VoScene.resetActors()},
   /* 進辦公室才載入，不拖慢其他頁面 */
   async loadAll(){const id=ME?ME.id:'local';if(this._at===id)return;this._at=id;
-    await Promise.all(SLOTS.map(async({slot})=>{if(this.data[slot])return;try{const d=await this.raw(slot);if(d&&!this.data[slot])this.set(slot,d);await this.gait(slot)}catch(e){console.warn('人物動作圖載入失敗',slot,e);this._at=null}}))},
+    await Promise.all(PEOPLE.map(async slot=>{if(this.data[slot])return;try{const d=await this.raw(slot);if(d&&!this.data[slot])this.set(slot,d);await this.gait(slot)}catch(e){console.warn('人物動作圖載入失敗',slot,e);this._at=null}}))},
 };
 
 /* ---------- 走路步態：把「走路」那一張圖拆成頭身、雙手、雙腿，依步態重新擺位 ----------
    不重新生成人物，也不改圖；每次載入時在瀏覽器裡算出 12 格連續動作。
-   座標是走路圖的百分比：C 胯下、H 髖、KF/AF 前腳膝與踝、KR/AR 後腳膝與踝、hem 外套下襬、F/R 前後褲腳線、S/E 近側肩與肘、X 身體前緣、arm 近側手臂內緣。
+   座標是走路圖的百分比：C 胯下、H 髖、KF/AF 前腳膝與踝、KR/AR 後腳膝與踝、hem 外套下襬、F/R 前後褲腳線、S/E 近側肩與肘、X 身體前緣、arm 近側手臂內緣；選填 bev 胯部削角、cap 留在身體上的肩線。
    只適用素材包 V2.4 的走路圖（用寬高比對），換了別的圖就自動退回原本的單張走路圖。 */
 const VO_GAIT={
+  self:{size:[297,562],C:[43,63.5],H:[45,50],KF:[62.5,73.5],AF:[79.5,92],KR:[26,73.5],AR:[9,91.5],hem:56,F:[72.5,94.5,85,90.5],R:[1.5,90.5,15.5,94],S:[34,24],E:[24,37.5],X:59,bev:7,cap:[[37.5,24.5],[33,24],[28.5,21.5],[18,21]],arm:[[33,19],[24,26],[13,42],[0,64],[17,64],[18.5,53.5],[25,45],[31,37],[38,29],[40,22]]},
   athena:{size:[343,562],C:[44,60],H:[45,49],KF:[63,72],AF:[82,92],KR:[28,72],AR:[9,91],hem:53.5,F:[73,94.5,89,89],R:[1,90,17,94],S:[37,24],E:[27,38],X:57.5,arm:[[34,19.5],[26,27],[14,42],[4,64],[23,64],[24,53],[29,46],[37,36],[42.5,29],[42,22]]},
   edu:{size:[333,562],C:[45,64],H:[47,51],KF:[65,75],AF:[82,93],KR:[29,75],AR:[10,92],hem:57,F:[71,96,90,90.5],R:[1,90,18,95],S:[41,26],E:[30,40],X:61.5,arm:[[38,24],[33.5,31],[25,36],[14,50],[6,66],[25,64],[26,55],[34,45],[42,38],[46,31],[45,25]]},
   org:{size:[368,562],C:[45,63],H:[47,50.5],KF:[65,74],AF:[80,92],KR:[29,75],AR:[10,91],hem:56.5,F:[75,95.5,85,90.5],R:[3,90.5,13,93],S:[37,23],E:[28,38],X:57.5,arm:[[36,17],[27,24],[15,44],[5,66],[23,66],[24.5,55],[31,45],[38,37],[43.5,29],[43,21]]},
@@ -79,10 +81,10 @@ const VoGait={N:12,S:.893,  // S：走一個循環（左右各一步）前進幾
     const cap=(a,b,r0,r1,col)=>{const t=Math.atan2(b[1]-a[1],b[0]-a[0]),n=[-Math.sin(t),Math.cos(t)];g.fillStyle=col;g.beginPath();g.arc(a[0],a[1],r0,0,7);g.fill();g.beginPath();g.arc(b[0],b[1],r1,0,7);g.fill();g.beginPath();g.moveTo(a[0]+n[0]*r0,a[1]+n[1]*r0);g.lineTo(b[0]+n[0]*r1,b[1]+n[1]*r1);g.lineTo(b[0]-n[0]*r1,b[1]-n[1]*r1);g.lineTo(a[0]-n[0]*r0,a[1]-n[1]*r0);g.fill()};
     /* 膝蓋處的分割線（垂直於腿） */
     const cutAt=(a,b,c,r,r2=r)=>{const t=A(P(a),P(c)),n=[Math.cos(t),-Math.sin(t)];return[[b[0]-n[0]*r*100/W,b[1]-n[1]*r*100/H],[b[0]+n[0]*r2*100/W,b[1]+n[1]*r2*100/H]]};
-    const qf=cutAt(G.H,G.KF,G.AF,W*.3),qr=cutAt(G.H,G.KR,G.AR,W*.3),dn=(p,d)=>[p[0],p[1]+d];
-    const cl={tf:[[G.C[0],G.hem],G.C,qf[0],qf[1],[G.X+7,G.hem-1]].map((p,i)=>i===2||i===3?dn(p,1.2):p),sf:[dn(qf[0],-1.2),dn(qf[1],-1.2),[104,G.F[3]-3],[G.F[2],G.F[3]],[G.F[0],G.F[1]],[G.C[0]+4,99]],ff:[[G.F[0]-3,G.F[1]-1.2],[G.F[0],G.F[1]-1.2],[G.F[2],G.F[3]-1.2],[104,G.F[3]-4],[104,103],[G.F[0]-3,103]],
-      tr:[[G.C[0]+.6,G.hem],[G.C[0]+.6,G.C[1]],dn(qr[1],1.2),dn(qr[0],1.2),[19,68],[25,G.hem]],sr:[dn(qr[1],-1.2),dn(qr[0],-1.2),[-3,80],[-3,G.R[1]],[G.R[0],G.R[1]],[G.R[2],G.R[3]],[G.C[0]-3,98]],fr:[[-3,G.R[1]-3],[G.R[0],G.R[1]-1.2],[G.R[2],G.R[3]-1.2],[30,G.R[3]],[30,103],[-3,103]]};
-    const inner=G.arm.slice(5).reverse(),body=[[18,-1],[78,-1],[78,20],[G.X,31],[G.X,49],[G.X+.6,G.hem-1],[G.C[0]+9,G.hem+.6],[G.C[0],G.hem+1.4],[24,G.hem],...G.arm.slice(5),...(slot==='edu'?[[38,24],[33.5,31],[31,34],[18,34]]:[[34,G.arm[0][1]-.2],[18,G.arm[0][1]+2]])];
+    const qf=cutAt(G.H,G.KF,G.AF,W*.3),qr=cutAt(G.H,G.KR,G.AR,W*.3),dn=(p,d)=>[p[0],p[1]+d],B=G.bev||0;
+    const cl={tf:[[G.C[0]+B*.6,G.hem],[G.C[0]+B*.4,G.C[1]+B*.5],qf[0],qf[1],[G.X+7,G.hem-1]].map((p,i)=>i===2||i===3?dn(p,1.2):p),sf:[dn(qf[0],-1.2),dn(qf[1],-1.2),[104,G.F[3]-3],[G.F[2],G.F[3]],[G.F[0],G.F[1]],[G.C[0]+4,99]],ff:[[G.F[0]-3,G.F[1]-1.2],[G.F[0],G.F[1]-1.2],[G.F[2],G.F[3]-1.2],[104,G.F[3]-4],[104,103],[G.F[0]-3,103]],
+      tr:[[G.C[0]+.6-B,G.hem],[G.C[0]+.6-B*.4,G.C[1]+B*.5],dn(qr[1],1.2),dn(qr[0],1.2),[19,68],[25,G.hem]],sr:[dn(qr[1],-1.2),dn(qr[0],-1.2),[-3,80],[-3,G.R[1]],[G.R[0],G.R[1]],[G.R[2],G.R[3]],[G.C[0]-3,98]],fr:[[-3,G.R[1]-3],[G.R[0],G.R[1]-1.2],[G.R[2],G.R[3]-1.2],[30,G.R[3]],[30,103],[-3,103]]};
+    const inner=G.arm.slice(5).reverse(),body=[[18,-1],[78,-1],[78,20],[G.X,31],[G.X,49],[G.X+.6,G.hem-1],[G.C[0]+9,G.hem+.6],[G.C[0],G.hem+1.4],[24,G.hem],...G.arm.slice(5),...(G.cap?G.cap:slot==='edu'?[[38,24],[33.5,31],[31,34],[18,34]]:[[34,G.arm[0][1]-.2],[18,G.arm[0][1]+2]])];
     const te=A(sh,el),qa=cutAt(G.S,G.E,[G.E[0]-9,G.E[1]+14],W*.26,W*.085),upA=[...G.arm.filter(p=>p[1]<G.E[1]-1).filter(p=>p[0]<G.S[0]),qa[0],qa[1],...G.arm.filter(p=>p[1]<G.E[1]+1&&p[0]>=G.S[0])],loA=[dn(qa[0],-1),dn(qa[1],-1),...inner.filter(p=>p[1]>G.E[1]+2),G.arm[4],G.arm[3]];
     const farA=[[G.X-1.2,33],[104,36],[104,56],[G.X+10,51],[G.X-1.2,45]],sf=[(G.X-5)*W/100,H*.25];
     /* 腳在一個循環裡的位置：60% 踩地往後、40% 抬起往前 */
@@ -127,7 +129,7 @@ const VoScene={el:null,actors:{},period:null,timer:null,sx:null,
   resetActors(){for(const s in this.actors){this.stop(this.actors[s]);this.actors[s].el.remove()}this.actors={};if(this.el&&this.el.isConnected)this.syncActors()},
   syncActors(){if(!this.el)return;for(const slot in Poses.data){if(this.actors[slot])continue;
       const b=document.createElement('button');b.type='button';b.className='vs-actor';b.tabIndex=-1;b.setAttribute('aria-hidden','true');b.dataset.slot=slot;b.innerHTML='<i></i><span><img alt="" draggable="false"><u></u></span>';
-      const r=VO_ROOMS.find(x=>x.slot===slot);b.onclick=()=>voOpen(r.id);
+      const r=VO_ROOMS.find(x=>voPid(x)===slot);b.onclick=()=>voOpen(r.id);
       const a=this.actors[slot]={slot,el:b,at:null,last:0};this.el.append(b);const[x,y,p,k]=VO_SCENE.home[slot][0];a.at='h0';this.place(a,x,y,p,k)}
     this.el.classList.toggle('vs-still',!this.motion());if(!this.motion())this.settle()},
   /* 腳底定位：腳點固定在 (x, y)，圖片依自己的腳點座標反推位置 */
@@ -162,6 +164,6 @@ const VoScene={el:null,actors:{},period:null,timer:null,sx:null,
     else this.goHome(a)},
 };
 /* 房間室內圖上的人物（腳點與高度為室內圖的比例） */
-const VO_INSIDE={athena:{x:.25,y:.965,h:.64,pose:'stand'},edu:{x:.5,y:.93,h:.6,pose:'meeting'},org:{x:.5,y:.965,h:.6,pose:'talk'},biz:{x:.17,y:.965,h:.64,pose:'stand'},info:{x:.83,y:.95,h:.62,pose:'stand'},fin:{x:.52,y:.97,h:.62,pose:'read'}};
+const VO_INSIDE={self:{x:.5,y:.965,h:.62,pose:'stand'},athena:{x:.25,y:.965,h:.64,pose:'stand'},edu:{x:.5,y:.93,h:.6,pose:'meeting'},org:{x:.5,y:.965,h:.6,pose:'talk'},biz:{x:.17,y:.965,h:.64,pose:'stand'},info:{x:.83,y:.95,h:.62,pose:'stand'},fin:{x:.52,y:.97,h:.62,pose:'read'}};
 function voInside(slot){const q=slot&&Poses.data[slot]&&Poses.data[slot][VO_INSIDE[slot].pose];if(!q)return'';const c=VO_INSIDE[slot],s=c.h/q.bh; // s：每個人物像素佔室內圖高度的比例
   return`<span class="vo-in" style="left:${((c.x-q.ax*s*VO_SCENE.h/VO_SCENE.w)*100).toFixed(2)}%;top:${((c.y-q.ay*s)*100).toFixed(2)}%;height:${(q.h*s*100).toFixed(2)}%"><img src="${q.url}" alt=""></span>`}
