@@ -37,7 +37,7 @@ const VO_ROOMS=[
     acts:[['會議記錄','fin','finSec','minutes'],['行事曆','cal'],['活動與課程報名','event']],
     plan:['跨組協作','共用文件']},
   {id:'lounge',name:'中央花園與咖啡休憩區',en:'The Lounge',slot:null,accent:'#244B43',x:53.828,y:53.135,lx:50.2,ly:50.6,interior:'office/v2/rooms/lounge.webp',thumb:'office/v2/rooms/lounge-640.webp',
-    acts:[],
+    acts:[['一分鐘呼吸','@breath'],['海浪聲','@waves'],['伸展','@stretch']], // @ 開頭＝relax.js 的舒壓功能，每個人都能用
     plan:['背景音樂','團隊交流']},
   {id:'reception',name:'接待大廳',en:'Reception',slot:null,accent:'#C6AF89',x:51.435,y:80.765,lx:50.9,ly:84.6,interior:'office/v2/rooms/reception.webp',thumb:'office/v2/rooms/reception-640.webp',
     acts:[['工作模式首頁','dash'],['公告','boss','boss','ann',()=>ROLE==='boss'],['活動與課程報名','event'],['行事曆','cal'],['人員名冊','roster'],['幕僚團隊','crew']],
@@ -116,15 +116,15 @@ function voSummary(r){const t=today();
     case'alex':return[moduleStat('info')];
     case'elena':return[moduleStat('fin')];
     case'meeting':{const L=[];if(seeFin())L.push(`會議記錄 ${(S.edu.minutes||[]).length} 份`);L.push(`今天 ${calItems(t,t).length} 項行程`);return L}
-    case'lounge':return['休憩區功能規劃中'];
+    case'lounge':return['累了就來坐一下：跟著呼吸、聽海浪、動一動，一分鐘就好'];
     case'reception':{const a=S.announcements.slice().sort((x,y)=>(y.pin?1:0)-(x.pin?1:0)||y.date.localeCompare(x.date))[0];const ev=S.event.events.filter(e=>e.date>=t).sort((x,y)=>x.date.localeCompare(y.date))[0];
       return[a?`公告：${a.text}`:'目前沒有公告',ev?`近期活動：${fmtShort(ev.date)} ${ev.title}`:'目前沒有即將舉行的活動']}
     case'hall-of-fame':return voHonor();
   }return[]}
 
 /* ---------- 導覽 ---------- */
-function voActs(r){const ok=[],hid=[];for(const[label,route,tk,tv,cond]of r.acts){if(canSee(route)&&(!cond||cond()))ok.push([label,route,tk,tv]);else hid.push(label)}return{ok,hid}}
-function voGo(route,tk,tv){closeModal();if(tk)TAB[tk]=tv;go(route)}
+function voActs(r){const ok=[],hid=[];for(const[label,route,tk,tv,cond]of r.acts){if(route[0]==='@'||canSee(route)&&(!cond||cond()))ok.push([label,route,tk,tv]);else hid.push(label)}return{ok,hid}}
+function voGo(route,tk,tv){if(route[0]==='@')return rxOpen(route.slice(1));closeModal();if(tk)TAB[tk]=tv;go(route)}
 function voToggle(){const to=R==='office'?'dash':'office';setPref({mode:to==='office'?'office':'work'});go(to)}
 function voWho(){return CLOUD?(ME.display_name||ME.email||''):ROLE==='boss'?(S.team.bossName||''):''}
 function voHead(r,size){if(r.slot)return avatar(r.slot,size);

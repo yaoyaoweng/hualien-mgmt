@@ -19,7 +19,7 @@ const SPOT={
   info:{desk:[-11.4,2.84,PI,'sit','type'],room:[[-12.58,5.3,1.4,'sit','read'],[-13.7,4.5,-.6,'stand','read']]},
   fin:{desk:[13.6,5.1,PI/2,'sit','type'],room:[[10.2,4,PI*.8,'stand','read'],[10.35,6,PI,'sit','read'],[12.9,4,-.5,'stand','phone']]},
 };
-const SHARED=[[4.7,-1.95,.5,'stand','cup'],[5.9,-1.95,-.5,'stand','cup'],[...arc(1.5,1.9,1.95,2.62),'sit','cup'],[...arc(1.5,1.9,1.95,3.66),'sit','talk'],[-.43,3.18,2.1,'sit','read'],[3.38,3.18,-2.1,'sit','cup'],[8.5,9,PI,'stand','idle'],[-1.4,10.3,1.2,'stand','talk'],[-.2,10.3,-1.2,'stand','cup'],
+const SHARED=[[5.6,2.6,-1.1,'stand','stretch'],[-1.2,-1.5,.9,'stand','stretch'],[4.7,-1.95,.5,'stand','cup'],[5.9,-1.95,-.5,'stand','cup'],[...arc(1.5,1.9,1.95,2.62),'sit','cup'],[...arc(1.5,1.9,1.95,3.66),'sit','talk'],[-.43,3.18,2.1,'sit','read'],[3.38,3.18,-2.1,'sit','cup'],[8.5,9,PI,'stand','idle'],[-1.4,10.3,1.2,'stand','talk'],[-.2,10.3,-1.2,'stand','cup'],
   ...[0,1,2,3,4].map(i=>[...arc(-4.8,.9,1.12,.95+i*1.257),'sit',i%2?'talk':'read']),[-6.3,-3,.4,'stand','cup'],[-3,5.4,.2,'stand','read']];
 const COLOR={over:'#B0475A',back:'#B07A3B',review:'#B07A3B',busy:'#C99A3E',routine:'#6E9A5E',none:'#9AA59A'};
 
@@ -77,11 +77,11 @@ function create(){
     for(const a of L)for(const b of L)if(a!==b&&a.act!=='type'&&b.act!=='type'&&a.act!=='phone'&&b.act!=='phone'&&Math.hypot(a.x-b.x,a.z-b.z)<2.5&&roomOf(a.x,a.z)===roomOf(b.x,b.z))duo.push([a,b]);
     if(duo.length&&Math.random()<.75){const[a,b]=pick(duo);return{a,b,lines:Talk.casual(X.tod),i:-1}}
     if(slots.filter(s=>P[s].path||P[s].slide).length>2)return null;
-    const seat=L.filter(p=>p.spot===deskOf(p.slot)?p.sit>.9:p.act==='cup'||p.act==='talk'||p.act==='idle');if(!seat.length)return null; // 在座位上的談工作，在休憩區的就閒聊
+    const seat=L.filter(p=>p.spot===deskOf(p.slot)?p.sit>.9:p.act==='cup'||p.act==='talk'||p.act==='idle'||p.act==='stretch');if(!seat.length)return null; // 在座位上的談工作，在休憩區的就閒聊
     const zoom=cam.position.distanceTo(ctl.target)<16,far=p=>Math.hypot(p.x-ctl.target.x,p.z-ctl.target.z);
     const b=zoom&&Math.random()<.7?seat.slice().sort((p,q)=>far(p)-far(q))[0]:pick(seat),C=L.filter(p=>p!==b&&clock>(p.went||0));if(!C.length)return null;
     const wait=C.filter(p=>p.work.kind==='review'),near=C.slice().sort((p,q)=>Math.hypot(p.x-b.x,p.z-b.z)-Math.hypot(q.x-b.x,q.z-b.z)).slice(0,3),a=b.slot==='athena'&&wait.length?pick(wait):pick(near),s=beside(b);if(!s||!NAV.path(a.x,a.z,s[0],s[1]))return null;
-    const rest=b.spot!==deskOf(b.slot);if(rest)s[4]='cup';goSpot(a,s,!rest&&Math.random()<.5);return{a,b,visit:true,rest,lines:rest?Talk.casual(X.tod):Talk.work(a.slot,b.slot,a.work.kind,b.work.kind),i:-1,limit:clock+45}};
+    const rest=b.spot!==deskOf(b.slot);if(rest)s[4]=b.act==='stretch'?'stretch':'cup';goSpot(a,s,!rest&&Math.random()<.5);return{a,b,visit:true,rest,lines:rest?Talk.casual(b.act==='stretch'?'stretch':X.tod):Talk.work(a.slot,b.slot,a.work.kind,b.work.kind),i:-1,limit:clock+45}};
   const talk=()=>{for(const s of slots)if(P[s].say&&clock>P[s].sayT)hush(P[s]);
     if(!chat){if(clock>chatAt){chat=plan();if(chat)chat.a.chat=chat.b.chat=chat;else chatAt=clock+rand(1.5,3)}}
     else{const c=chat;if(c.i<0){if(c.a.path||c.a.slide){if(clock>c.limit)endChat();return}for(const s of slots)hush(P[s]);for(const p of[c.a,c.b]){p.keep2=p.act;const o=p===c.a?c.b:c.a;if(!p.sitT)p.yawT=Math.atan2(o.x-p.x,o.z-p.z)}c.t=clock+.6;c.i=0} // 站著的人轉身面對對方

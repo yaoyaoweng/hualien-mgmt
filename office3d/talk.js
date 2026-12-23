@@ -43,6 +43,7 @@ const REVIEW=[['這份想請你先看','放著，我看完找你','謝謝！'],[
 /* 剛好站在一起、坐在一起：閒聊 */
 const CASUAL={
   any:[['肩膀好痠','起來動一動吧'],['這盆栽是不是長高了？','我每天都有澆水'],['你推薦的書很好看','看到哪一章了？','捨不得看完'],['這沙發太好坐了','小心睡著'],['週末有什麼計畫？','去海邊走走','帶我一個'],['最近在聽什麼歌？','鋼琴，很放鬆','傳給我']],
+  stretch:[['我也來伸展一下','手再舉高一點','喔，舒服'],['坐太久了吧？','對，肩膀都硬了','那一起動一動'],['這樣做對嗎？','慢慢來，記得呼吸']],
   morning:[['早安，睡得好嗎？','很好，精神滿滿'],['咖啡剛煮好，要嗎？','要！不加糖'],['早餐吃了嗎？','還沒，一起去買？','走']],
   noon:[['中午想吃什麼？','吃麵好不好？','好，我也想吃'],['先去吃飯吧','等我一分鐘']],
   day:[['外面的海好藍','等等去露台走走'],['下午容易想睡','來，喝杯咖啡'],['有餅乾，要嗎？','要！你最好了']],
@@ -60,7 +61,7 @@ const hourTW=()=>+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'
 export const Talk={
   /* a 走去找 b；kind 是兩人目前的真實狀態種類 */
   work(a,b,ka,kb){if(b==='athena'&&ka==='review')return deal('review',REVIEW);if(STATE[kb]&&b!=='athena'&&Math.random()<.5)return deal(kb,STATE[kb]);return deal(a+'>'+b,WORK[a+'>'+b])},
-  casual(tod){const h=hourTW(),k=tod==='day'&&h>=11&&h<13?'noon':tod;return Math.random()<.55&&CASUAL[k]?deal(k,CASUAL[k]):deal('any',CASUAL.any)},
+  casual(tod){const h=hourTW(),k=tod==='day'&&h>=11&&h<13?'noon':tod;return(k==='stretch'||Math.random()<.55)&&CASUAL[k]?deal(k,CASUAL[k]):deal('any',CASUAL.any)},
   solo:(slot,act)=>act==='phone'?deal('phone',SOLO.phone):deal('solo'+slot,SOLO[slot]),
   hello:tod=>deal('hi'+tod,HELLO[tod]||HELLO.day),
   all:()=>[...Object.values(WORK).flat(2),...Object.values(STATE).flat(2),...REVIEW.flat(),...Object.values(CASUAL).flat(2),...Object.values(SOLO).flat(),...Object.values(HELLO).flat()],keys:()=>Object.keys(WORK)};
