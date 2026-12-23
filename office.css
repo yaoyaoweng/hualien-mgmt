@@ -75,7 +75,7 @@
 
 /* 房間資訊卡（沿用 modal：桌機置中、手機底部滑出） */
 .modal.vo-modal{max-width:760px;padding:0}
-.vo-rm{padding:0 22px}.vo-rm .acts{margin:16px -22px 0;padding:12px 22px}
+.vo-rm{padding:0 22px}.vo-rm .acts{margin:16px -22px 0;padding:12px 22px calc(12px + env(safe-area-inset-bottom));bottom:0}
 .vo-rm-img{position:relative;margin:0 -22px;aspect-ratio:1672/941;background:#E9E1D3;overflow:hidden;border-radius:16px 16px 0 0}
 .vo-rm-img>img{width:100%;height:100%;object-fit:contain;display:block}
 .vo-in{position:absolute;pointer-events:none}.vo-in img{height:100%;width:auto;display:block;filter:drop-shadow(0 6px 6px rgba(40,25,10,.28))}
@@ -112,6 +112,7 @@
   .vo-bot{grid-template-columns:1fr}.vo-tl{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 /* 手機橫放：高度很小，收起重複的按鈕與英文字，讓全景先出現 */
-@media (max-height:500px) and (orientation:landscape){.vo-top>.btn,.vo-top .en-k{display:none}.vo-top{margin-bottom:8px}.vo-h{font-size:16px;margin:0}.vo-ctl{margin-bottom:8px}.vo-stage{width:max(100%,740px)}}
+@media (max-height:500px) and (orientation:landscape){.vo-top>.btn,.vo-top .en-k{display:none}.vo-top{margin-bottom:8px}.vo-h{font-size:16px;margin:0}.vo-ctl{margin-bottom:8px}.vo-stage{width:max(100%,740px)}
+  .vo-rm-img{width:106vh;margin:0 auto;border-radius:0 0 12px 12px}.vo-rm-h{margin-top:0}.vo-rm-h .grow{padding-top:8px}.vo-rm-h .vo-st{margin-top:8px}}
 @media (max-width:420px){.top .modebtn span{display:none}}
 @media (prefers-reduced-motion:reduce){.vo-pill,.vo-hs::before,.vs-actor{transition:none}.vs-actor img,.vs-bg.vs-in{animation:none!important}}
