@@ -10,7 +10,7 @@ const TC_SLOT='_tripclaim',TC_SINCE='2026-12-24',TC_MONTHS=2,TC_SOON=14; /* TC_S
 const TC_AWAY=/台北|臺北|新北|板橋|南港|松山|基隆|宜蘭|羅東|桃園|中壢|新竹|竹北|苗栗|台中|臺中|麗寶|彰化|南投|雲林|斗六|嘉義|台南|臺南|高雄|左營|屏東|墾丁|台東|臺東|澎湖|金門|馬祖|澳門|香港|上海|北京|深圳|日本|東京|大阪|韓國|首爾|新加坡|泰國|曼谷|越南|馬來西亞/;
 const TC_HERE=/花蓮|連線|線上|視訊|直播/,TC_ROOM=/會議室|教室|辦公室|本處|zoom|meet|https?:/i;
 const TCG={ev:[],key:'',at:0,busy:false,err:''};
-function tcRecs(){const p=Prefs.get(TC_SLOT);return(p&&Array.isArray(p.recs))?p.recs:[]}
+function tcRecs(slot=TC_SLOT){const p=Prefs.get(slot);return(p&&Array.isArray(p.recs))?p.recs:[]}
 function tcAddMonths(ds,n){const[y,m,d]=ds.split('-').map(Number);const last=new Date(y,m-1+n+1,0).getDate();return iso(new Date(y,m-1+n,Math.min(d,last)))}
 function tcDeadline(end){return tcAddMonths(end,TC_MONTHS)}
 function tcDays(a,b){return Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5)}
@@ -24,15 +24,16 @@ function tcLoad(force){if(ROLE!=='boss'||!gcalOn()||TCG.busy)return;const key=[g
   TCG.busy=true;const q={from:tcFrom(),to:today()};
   Promise.allSettled([gcalCall('list',null,q),gbOn()?gcalCall('list',null,q,true):Promise.resolve({events:[]})]).then(rs=>{
     const bad=rs.find(r=>r.status==='rejected');TCG.err=bad?bad.reason.message:'';
-    const ev=rs.flatMap(r=>r.status==='fulfilled'?r.value.events||[]:[]);if(!bad||ev.length)TCG.ev=ev;
-    TCG.key=key;TCG.at=Date.now()}).finally(()=>{TCG.busy=false;tcRefresh();tcTick()})}
+    const ev=rs.flatMap((r,i)=>r.status==='fulfilled'?(r.value.events||[]).map(e=>i?{...e,boss:true}:e):[]);if(!bad||ev.length)TCG.ev=ev;
+    TCG.key=key;TCG.at=Date.now()}).finally(()=>{TCG.busy=false;tcRefresh();tcTick();acTick()})}
 /* 出差請款單分頁裡有正在填的表單，只更新清單，不重畫整頁 */
-function tcRefresh(){if(R==='dash')render();else{const b=$('#tcBox');if(b)b.innerHTML=tcInner()}}
+function tcRefresh(){if(R==='dash')render();else{const b=$('#tcBox');if(b)b.innerHTML=tcInner();const a=$('#acBox');if(a)a.innerHTML=acInner()}}
+function tcAway(e){const tx=e.title+' '+(e.loc||'');return!TC_HERE.test(tx)&&(TC_AWAY.test(tx)||(!!e.loc&&!TC_ROOM.test(e.loc)))}
 /* 行事曆事件 → 行程：兩本行事曆重複的、連續幾天同名的，併成一趟 */
 function tcCal(){const L=[];if(ROLE!=='boss'||!gcalOn())return L;
-  for(const e of TCG.ev){if(e.hl||!e.title||!e.date)continue;const tx=e.title+' '+(e.loc||'');let end=e.endDate||e.date;if(!e.allDay&&e.end==='00:00'&&end>e.date)end=addDays(end,-1);
+  for(const e of TCG.ev){if(e.hl||!e.title||!e.date)continue;let end=e.endDate||e.date;if(!e.allDay&&e.end==='00:00'&&end>e.date)end=addDays(end,-1);
     if(/請款|取消/.test(e.title))continue;
-    const sure=e.title.includes('出差'),away=!TC_HERE.test(tx)&&(TC_AWAY.test(tx)||(!!e.loc&&!TC_ROOM.test(e.loc)));
+    const sure=e.title.includes('出差'),away=tcAway(e);
     if(sure||away)L.push({start:e.date,end,title:e.title.trim(),loc:e.loc||'',sure})}
   L.sort((a,b)=>a.start.localeCompare(b.start)||b.end.localeCompare(a.end));const out=[];
   for(const x of L){const p=out.find(o=>o.title===x.title&&x.start<=addDays(o.end,1));
@@ -46,16 +47,16 @@ function tcState(){const r={due:[],later:[],ask:[],done:[]};if(ROLE!=='boss')ret
   r.due.sort((a,b)=>a.dl.localeCompare(b.dl));r.ask.sort((a,b)=>a.end.localeCompare(b.end));r.done.sort((a,b)=>b.end.localeCompare(a.end));return r}
 function tcAlert(){return ROLE==='boss'?tcState().due.length:0}
 /* 存檔前先讀雲端最新一份，避免蓋掉別台裝置的紀錄 */
-async function tcMut(fn){if(ROLE!=='boss')return false;
-  try{if(CLOUD&&ME){const a=await Cloud.getSettings();if(a[TC_SLOT])Prefs.data[TC_SLOT]=a[TC_SLOT]}
-    const recs=tcRecs().map(x=>({...x}));fn(recs);await Prefs.put(TC_SLOT,{recs});return true}
+async function tcMut(fn,slot=TC_SLOT){if(ROLE!=='boss')return false;
+  try{if(CLOUD&&ME){const a=await Cloud.getSettings();if(a[slot])Prefs.data[slot]=a[slot]}
+    const recs=tcRecs(slot).map(x=>({...x}));fn(recs);await Prefs.put(slot,{recs});return true}
   catch(e){toast('沒有存成功：'+(e.message||'請檢查網路')+'，請再試一次',4000);return false}
   finally{tcRefresh()}}
 function tcPut(recs,x,st){const o=recs.find(r=>x.id?r.id===x.id:tcSame(r,x));const v={start:x.start,end:x.end,title:x.title,st,at:new Date().toISOString()};if(o)Object.assign(o,v);else recs.push({id:uid(),...v})}
 let TC_SHOW=[];/* 畫面上那幾列，按鈕用編號對回來 */
+function tcTag(x){return x.lv==='over'?`<span class="tag bad">已過期 ${-x.left} 天</span>`:x.left===0?'<span class="tag bad">今天到期</span>':x.lv==='soon'?`<span class="tag bad">剩 ${x.left} 天</span>`:`<span class="tag">剩 ${x.left} 天</span>`}
 function tcRow(x){const i=TC_SHOW.push(x)-1;
-  const tag=x.lv==='over'?`<span class="tag bad">已過期 ${-x.left} 天</span>`:x.left===0?'<span class="tag bad">今天到期</span>':x.lv==='soon'?`<span class="tag bad">剩 ${x.left} 天</span>`:`<span class="tag">剩 ${x.left} 天</span>`;
-  return`<div class="row" style="flex-wrap:wrap"><span class="grow" style="min-width:200px"><b>${esc(x.title)}</b><br><span class="mute">${tcSpan(x)} 出差・最晚 ${x.dl.slice(0,4)}/${fmtD(x.dl)} 送出</span></span>${tag}<button class="btn sm p" onclick="tcFill(${i})">填請款單</button><button class="btn sm" onclick="tcSent(${i})">已送出</button><button class="btn sm" onclick="tcNo(${i})">不用請款</button></div>`}
+  return`<div class="row" style="flex-wrap:wrap"><span class="grow" style="min-width:200px"><b>${esc(x.title)}</b><br><span class="mute">${tcSpan(x)} 出差・最晚 ${x.dl.slice(0,4)}/${fmtD(x.dl)} 送出</span></span>${tcTag(x)}<button class="btn sm p" onclick="tcFill(${i})">填請款單</button><button class="btn sm" onclick="tcSent(${i})">已送出</button><button class="btn sm" onclick="tcNo(${i})">不用請款</button></div>`}
 async function tcSent(i){const x=TC_SHOW[i];if(x&&await tcMut(r=>tcPut(r,x,'sent')))toast('已記錄送出，不再提醒這趟')}
 async function tcNo(i){const x=TC_SHOW[i];if(x&&await tcMut(r=>tcPut(r,x,'no')))toast('好，這趟不提醒')}
 async function tcUndo(id){await tcMut(r=>{const x=r.find(a=>a.id===id);if(!x)return;if(x.st==='sent')x.st='yes';else r.splice(r.indexOf(x),1)})}
@@ -86,8 +87,9 @@ function tcAsk(){const L=tcState().ask;if(!L.length)return;modal(`<h2>哪些是�
     m.querySelector('[data-x=ok]').onclick=async e=>{e.target.disabled=true;const on=new Set([...m.querySelectorAll('[data-tc]')].filter(c=>c.checked).map(c=>+c.dataset.tc));
       if(await tcMut(r=>L.forEach((x,i)=>tcPut(r,x,on.has(i)?'yes':'no')))){closeModal();toast(on.size?`已記下 ${on.size} 趟出差`:'好，都不用請款')}else e.target.disabled=false}})}
 /* 系統通知：每趟在開始提醒、剩兩週、過期時各跳一次（網站要開著） */
-function tcTick(){try{if(ROLE!=='boss'||typeof Notification==='undefined'||Notification.permission!=='granted')return;
-  for(const x of tcState().due){const k='hl_tc_'+[x.start,x.end,x.title,x.lv||'new'].join('|');if(localStorage.getItem(k))continue;localStorage.setItem(k,'1');
-    const n=new Notification(pName('athena')+'：'+(x.lv==='over'?'出差請款已過期':x.lv?`出差請款剩 ${x.left} 天`:'出差回來了，記得請款'),{body:`${x.title}\n最晚 ${fmtD(x.dl)} 送出`,tag:k});n.onclick=()=>{window.focus();TAB.boss='tclaim';go('boss');n.close()}}}catch(e){console.warn(e)}}
+function tcNotify(pre,x,slot,name,first,open){if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
+  const k=pre+[x.start,x.end,x.title,x.lv||'new'].join('|');if(localStorage.getItem(k))return;localStorage.setItem(k,'1');
+  const n=new Notification(pName(slot)+'：'+(x.lv==='over'?name+'已過期':x.lv?`${name}剩 ${x.left} 天`:first),{body:`${x.title}\n最晚 ${fmtD(x.dl)} 送出`,tag:k});n.onclick=()=>{window.focus();open();n.close()}}
+function tcTick(){try{if(ROLE==='boss')for(const x of tcState().due)tcNotify('hl_tc_',x,'athena','出差請款','出差回來了，記得請款',tcBell)}catch(e){console.warn(e)}}
 setInterval(()=>{tcLoad();tcTick()},10*60*1000);setTimeout(tcTick,5000);
 function tcBell(){if(!tcAlert())return false;TAB.boss='tclaim';go('boss');return true}

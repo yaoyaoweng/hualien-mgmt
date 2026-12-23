@@ -5,10 +5,11 @@ let coLibP=null;function coLib(){if(window.JSZip&&window.CoDoc)return Promise.re
   if(!coLibP)coLibP=Promise.all(['lib/jszip.min.js','lib/codoc.js'].map(src=>(src.includes('jszip')&&window.JSZip)||(src.includes('codoc')&&window.CoDoc)?true:new Promise(ok=>{const s=document.createElement('script');s.src=src;s.onload=()=>ok(true);s.onerror=()=>ok(false);document.head.appendChild(s)}))).then(r=>r.every(Boolean));return coLibP}
 function clmTotal(c){return(c.rows||[]).reduce((s,r)=>s+(+String(r.a||0).replace(/,/g,'')||0),0)}
 function clmLastHead(){const l=S.org.claims.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];return l?{dept:l.dept,payee:l.payee,bank:l.bank,acct:l.acct,pay:l.pay}:{dept:'花蓮',payee:'',bank:'',acct:'',pay:''}}
-function clmNew(evId){const e=evId&&S.event.events.find(x=>x.id===evId);const c={id:uid(),date:today(),summary:e?e.title+' 活動費用':'',...clmLastHead(),evId:evId||'',st:'草稿',rows:[{d:e?e.date:'',text:'',a:''}]};
+function clmNew(evId,src){const e=evId&&S.event.events.find(x=>x.id===evId);const c={id:uid(),date:today(),summary:e?e.title+' 活動費用':src?src.title+' 活動費用':'',...clmLastHead(),evId:evId||'',...(src?{srcId:src.id}:{}),st:'草稿',rows:[{d:e?e.date:src?src.date:'',text:'',a:''}]};
   S.org.claims.push(c);log('新增請款單');save();TAB.clm=c.id;if(R==='biz'||(ROLE==='biz'&&!can('org'))){TAB.biz='claims';go('biz')}else{TAB.org='claims';go('org')}}
 function clmList(ed){const L=S.org.claims.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   let h=`<div class="bar">${ed?`<button class="btn p" onclick="clmNew()">${I('plus',15)}新增請款單</button>`:''}<span class="sp"></span><span class="mute">公司格式請款單，金額自動轉國字大寫，可下載 Word</span></div>`;
+  if(ed&&typeof acView==='function')h=acView()+h;
   h+=table(['請款日期','交易摘要','相關活動','#金額','狀態',''],L.map(c=>{const e=c.evId&&S.event.events.find(x=>x.id===c.evId);const t=clmTotal(c);
     return[fmtD(c.date),`<b>${esc(c.summary||'（未填摘要）')}</b>`,e?esc(e.title):'<span class="mute">—</span>',`$${money(t)}`,`<span class="tag${c.st==='已送出'?' ok':c.st==='已撥款'?' gold':''}">${esc(c.st||'草稿')}</span>`,
       `<button class="btn sm" onclick="TAB.clm='${c.id}';render()">${ed?'編輯':'查看'}</button> <button class="btn sm p" onclick="clmDocx('${c.id}')">Word</button>`]}),'還沒有請款單');
