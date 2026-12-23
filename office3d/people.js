@@ -104,7 +104,7 @@ export function makePerson(slot,{K=1.16}={}){
   const doc=new T.Group();{const c=mesh(new T.BoxGeometry(.25,.33,.008),mat('#d8c29a',.8),doc);const p=mesh(new T.BoxGeometry(.22,.3,.006),mat('#fdfbf6',.9),doc,0,.004,-.007);for(let i=0;i<6;i++){const l=mesh(new T.BoxGeometry(.16-.03*(i%3),.007,.002),mat('#a9a39a',1),doc,-.015*(i%3),.11-i*.036,-.0108);l.castShadow=false}c.receiveShadow=p.receiveShadow=false}fuse(doc);doc.position.set(0,.2,.3);doc.rotation.x=PI-.62;doc.rotation.z=PI;chest.add(doc);doc.visible=false;
   const cup=new T.Group();mesh(new T.CylinderGeometry(.032,.026,.085,18),mat('#f6f1e7',.35),cup,0,0,0);mesh(new T.CylinderGeometry(.034,.031,.03,18),mat('#8b5a38',.7),cup,0,0,0);fuse(cup);cup.position.set(0,-.085,.045);arms[1].ha.add(cup);cup.visible=false;
 
-  const P={slot,root,head,look:o,x:0,z:0,yaw:0,speed:0,want:0,phase:Math.random(),sit:0,sitT:0,act:'idle',t:Math.random()*50,path:null,pi:0,lookAt:null,vis:1,H:1.72*K,
+  const P={slot,root,head,look:o,x:0,z:0,yaw:0,speed:0,want:0,phase:Math.random(),sit:0,sitT:0,act:'idle',t:Math.random()*50,path:null,pi:0,lookAt:null,vis:1,up:0,sip:-9,H:1.72*K,
     set(x,z,yaw){this.x=x;this.z=z;this.yaw=yaw;this.yawT=yaw}};
   P.yawT=0;const S=(f?1.16:1.24),down=new T.Vector3(0,-1,0),v1=new T.Vector3(),v2=new T.Vector3(),v3=new T.Vector3(),q1=new T.Quaternion();let hy=0,hp=0,nextBlink=1+Math.random()*3,gz=0,gazeT=0,glance=0;
   /* 一隻腳在一個步態週期內的位置：前 60% 踩在地上往後退，後 40% 抬起往前擺 */
@@ -122,24 +122,26 @@ export function makePerson(slot,{K=1.16}={}){
     const a=P.act,typ=a==='type'&&s>.5,rd=a==='read',talk=a==='talk'||a==='present';
     const lean=lerp(.085*w+(typ?.09:0)+(rd&&s>.5?.04:0),0,0);chest.rotation.set(damp(chest.rotation.x,lean+br*.004,6,dt),w*.17*Math.cos(ph*2*PI)+(talk?Math.sin(t*.8)*.06:0),-w*.02*Math.sin(ph*2*PI-.5));chest.position.y=0;chest.scale.y=1+br*.003;
     /* 手 */
+    const se=(t-P.sip)/2.6,sipK=a==='cup'?Math.max(smoothstep(Math.sin(t*.55),.72,.95)*(1-w),se>0&&se<1?smoothstep(se,0,.28)*(1-smoothstep(se,.7,1)):0):0; // 平常隔一陣子喝一口；P.sip 是「現在喝一口」的時間
     arms.forEach((A,i)=>{const T0=A.tgt,sg=A.s;const sw=-Math.cos(((ph+(i?.5:0))%1)*2*PI),th=sw*.5*w+.03,e=.2+.24*w*(1+sw)*.5;
       T0.set(sg*(f?.205:.24),A.sh.position.y-Math.cos(th)*U1-Math.cos(th+e)*U2,Math.sin(th)*U1+Math.sin(th+e)*U2);
       if(s>.5&&!typ&&!rd&&w<.3)T0.set(sg*.13,.02,.27);
       if(typ){const j=Math.sin(t*(11+i*1.7)+i*2)*Math.max(0,Math.sin(t*.9+i*.6)+.55);T0.set(sg*(.095+.03*Math.sin(t*1.3+i)),.172+j*.009,.36);if(i&&Math.sin(t*.37)>.8)T0.set(.27,.175,.32)}
       else if(rd)T0.set(sg*.115,.13,.235);
-      else if(a==='cup'&&i){const q=smoothstep(Math.sin(t*.55),.72,.95);T0.set(lerp(.17,.045,q),lerp(.2,.51,q),lerp(.25,.225,q))}
+      else if(a==='cup'&&i)T0.set(lerp(.17,.045,sipK),lerp(.2,.51,sipK),lerp(.25,.225,sipK));
+      else if(a==='reach'&&i)T0.set(.02,.13,.33)
       else if(a==='phone'&&i)T0.set(.135,.585,.05);
       else if(a==='stretch'&&w<.3){const q=smoothstep(Math.sin(t*.8),-.55,.5);T0.set(sg*lerp(.2,.07,q)+.05*q*Math.sin(t*.4),lerp(.1,.93,q),lerp(.16,.03,q))} // 雙手往上伸，再放下
       else if(a==='wave'&&i)T0.set(.3+.055*Math.sin(t*9),.66,.12);
       else if(talk&&w<.3){const g=.5+.5*Math.sin(t*1.5+i*2.2);if(a==='present'&&i)T0.set(.36,.33+.05*Math.sin(t*1.3),.2);else T0.set(sg*(.16+.07*g),.16+.09*g,.26)}
       const r=w>.5?16:7;A.cur.x=damp(A.cur.x,T0.x,r,dt);A.cur.y=damp(A.cur.y,T0.y,typ?20:r,dt);A.cur.z=damp(A.cur.z,T0.z,r,dt);arm2(A,A.cur);A.ha.rotation.x=typ||rd?-.5:0});
-    doc.visible=rd&&w<2;cup.visible=a==='cup';
+    doc.visible=rd&&w<2;cup.visible=a==='cup';if(cup.visible){const A=arms[1];cup.quaternion.copy(chest.quaternion).multiply(A.sh.quaternion).multiply(A.el.quaternion).multiply(A.ha.quaternion).invert().multiply(q1.setFromAxisAngle(v1.set(1,0,0),-.75*sipK))} // 杯口保持朝上，喝的時候才往嘴邊斜
     /* 頭：走路時穩住視線；工作時看螢幕或文件；偶爾抬頭 */
-    if(t>gazeT){gazeT=t+1.5+Math.random()*3.5;glance=(Math.random()-.5)*(typ||rd?.25:.9)}let ty=glance*(1-w*.7),tp=typ?.13:rd?.38:0;if(typ&&Math.sin(t*.31)>.93)tp=-.05;
+    if(t>gazeT){gazeT=t+1.5+Math.random()*3.5;glance=(Math.random()-.5)*(typ||rd?.25:.9)}let ty=glance*(1-w*.7)*(1-sipK),tp=typ?.13:rd?.38:a==='reach'?.3:-.1*sipK;if(typ&&Math.sin(t*.31)>.93)tp=-.05;
     if(P.lookAt){let d=Math.atan2(P.lookAt.x-P.x,P.lookAt.z-P.z)-P.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));ty=clamp(d,-1,1);tp=.02}
     gz=damp(gz,ty,4,dt);hp=damp(hp,tp,4,dt);neck.rotation.set(hp*.45-chest.rotation.x*.7,gz*.4-chest.rotation.y,0);head.rotation.set(hp*.55,gz*.6,Math.sin(t*.7)*.015);
     if(t>nextBlink){fm.map=t>nextBlink+.11?fo:fb;if(t>nextBlink+.11)nextBlink=t+1.6+Math.random()*4}
-    root.position.set(P.x,0,P.z);root.rotation.y=P.yaw};
+    root.position.set(P.x,P.up*s,P.z);root.rotation.y=P.yaw}; // up：高腳椅要把人墊高
   /* 沿路線走：看著前方一小段的點轉彎，接近終點減速 */
   P.step=(dt,others)=>{if(P.path){const L=P.path,V=P.max||1.28;while(P.pi<L.length-1&&Math.hypot(L[P.pi][0]-P.x,L[P.pi][1]-P.z)<.32)P.pi++;const[tx,tz]=L[P.pi];const last=P.pi===L.length-1,d=Math.hypot(tx-P.x,tz-P.z);
       let rest=d;for(let i=P.pi;i<L.length-1;i++)rest+=Math.hypot(L[i+1][0]-L[i][0],L[i+1][1]-L[i][1]);
