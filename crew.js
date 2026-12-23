@@ -44,9 +44,10 @@ function vCrew(){const ps=CREW_POS.filter(p=>crewPic(p.slot,'group')),pc=v=>(v*1
     return`<button class="cw-p" data-slot="${p.slot}" style="left:${pc(p.x-q.ax*s/AR)};top:${pc(p.y-q.ay*s)};height:${pc(q.h*s)};aspect-ratio:${q.w}/${q.h}" onclick="crewTo('${p.slot}')" aria-label="${esc(pName(p.slot))}，${esc(crewDept(p.slot))}"><img src="${q.url}" alt="" draggable="false"></button>`};
   const shade=p=>`<i class="cw-s" style="left:${pc(p.x)};top:${pc(p.y)};width:${pc(crewH(p)*.46/AR)}"></i>`;
   const card=({slot:s,color,light})=>{const p=persona(s),q=crewPic(s,'solo'),st=voStatus(s),w=st?voWork(s).list[0]:null,r=VO_ROOMS.find(x=>x.slot===s);
+    const age=String(p.age||'').trim(),sub=[p.title,p.nationality,/^\d+$/.test(age)?age+' 歲':age].filter(Boolean).join('・');
     const dl=[['個性',p.personality],['專長',p.skills],['語氣',p.tone]].filter(x=>x[1]);
     return`<article class="cw-c" id="cw-${s}" style="--ac:${color};--al:${light}"><div class="cw-f">${q?`<img src="${q.url}" width="${q.w}" height="${q.h}" alt="${esc(p.name)} 全身照" loading="lazy">`:avatar(s,96)}</div>
-      <div class="cw-t"><small>${esc(crewDept(s))}<em>${esc(r.en)}</em></small><h3>${esc(p.name)}</h3>${p.title?`<div class="mute">${esc(p.title)}</div>`:''}${p.belief?`<blockquote>${esc(p.belief)}</blockquote>`:''}
+      <div class="cw-t"><small>${esc(crewDept(s))}<em>${esc(r.en)}</em></small><h3>${esc(p.name)}</h3>${sub?`<div class="mute">${esc(sub)}</div>`:''}${p.belief?`<blockquote>${esc(p.belief)}</blockquote>`:''}
       <dl>${dl.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}${w?`<div><dt>目前</dt><dd>${esc(w.tag+'：'+w.text)}</dd></div>`:''}</dl>
       <div class="cw-b"><button class="btn sm" onclick="voOpen('${r.id}')">${I('building',14)}${esc(r.name)}</button></div></div></article>`};
   const me=crewMe(),mq=crewPic(SELF,'group'),ms=crewPic(SELF,'solo');
