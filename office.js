@@ -133,43 +133,72 @@ function voHead(r,size){if(r.slot)return avatar(r.slot,size);
 const VO_ICON={meeting:'users',lounge:'gift',reception:'bell','hall-of-fame':'chart'};
 function voTitle(r){return r.slot?pName(r.slot):r.id==='my-office'&&voWho()?voWho().replace(/([\x21-\x7e])$/,'$1 ')+'的辦公室':r.name}
 
-/* 房間資訊卡 */
-function voOpen(id){const r=VO_ROOM[id];if(!r)return;const st=r.slot?voStatus(r.slot):null;const{ok,hid}=voActs(r);
-  const note=id==='my-office'?((Prefs.get('myoffice')||{}).note||''):null;
-  modal(`<div class="vo-rm" style="--ac:${r.accent}">
-    <div class="vo-rm-img"><img src="${r.interior}" srcset="${r.thumb} 640w, ${r.interior} 1672w" sizes="(max-width:820px) 100vw, 760px" width="${VO_W}" height="${VO_H}" alt="${esc(r.name)}">${voInside(voPid(r))}<span class="vo-rm-en">${esc(r.en)}</span></div>
-    <div class="vo-rm-h">${voHead(r,52)}<div class="grow"><div class="vo-rm-t">${esc(voTitle(r))}</div><div class="mute">${esc(r.slot?(r.slot==='athena'?'秘書長・':GUI[r.slot].short+'・')+r.name:r.name)}<span class="vo-en">${esc(r.en)}</span></div></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}</div>
+/* 房間內容：視窗與高清版的側欄共用 */
+function voBody(r,edit){const st=r.slot?voStatus(r.slot):null,{ok,hid}=voActs(r),wk=r.slot?voWork(r.slot).list:[],note=r.id==='my-office'?((Prefs.get('myoffice')||{}).note||''):null;
+  return`<div class="vo-rm-h">${voHead(r,52)}<div class="grow"><div class="vo-rm-t">${esc(voTitle(r))}</div><div class="mute">${esc(r.slot?(r.slot==='athena'?'秘書長・':GUI[r.slot].short+'・')+r.name:r.name)}<span class="vo-en">${esc(r.en)}</span></div></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}</div>
     <div class="vo-rm-s">${voSummary(r).map(s=>`<div>${esc(s)}</div>`).join('')}</div>
-    ${r.slot&&voWork(r.slot).list.length?`<div class="vo-rm-k">正在進行</div><div class="vo-wk">${voWork(r.slot).list.slice(0,6).map(i=>`<div><b class="k-${i.kind}">${esc(i.tag)}</b>${esc(i.text)}</div>`).join('')}</div>`:''}
+    ${wk.length?`<div class="vo-rm-k">正在進行</div><div class="vo-wk">${wk.slice(0,6).map(i=>`<div><b class="k-${i.kind}">${esc(i.tag)}</b>${esc(i.text)}</div>`).join('')}</div>`:''}
     ${ok.length?`<div class="vo-rm-k">功能入口</div><div class="vo-acts">${ok.map(([l,ro,tk,tv])=>`<button class="btn" onclick="voGo('${ro}',${tk?`'${tk}'`:'null'},${tv?`'${esc(tv)}'`:'null'})">${esc(l)}${I('right',14)}</button>`).join('')}</div>`:''}
     ${hid.length?`<p class="mute vo-small">${I('lock',13)} ${hid.length} 項功能需要對應組別權限</p>`:''}
-    ${note!==null?`<div class="vo-rm-k">我的筆記</div><textarea id="vo_note" rows="3" placeholder="只有你自己看得到">${esc(note)}</textarea><div style="margin-top:6px"><button class="btn sm" onclick="voSaveNote()">儲存筆記</button></div>`:''}
-    ${r.plan.length?`<div class="vo-rm-k">規劃中</div><div class="vo-plan">${r.plan.map(p=>`<span class="tag">${esc(p)}</span>`).join('')}</div>`:''}
+    ${note===null?'':`<div class="vo-rm-k">我的筆記</div>`+(edit?`<textarea id="vo_note" rows="3" placeholder="只有你自己看得到">${esc(note)}</textarea><div style="margin-top:6px"><button class="btn sm" onclick="voSaveNote()">儲存筆記</button></div>`:`<div class="vo-note">${note?esc(note):'<span class="mute">還沒有筆記，只有你自己看得到</span>'}</div><button class="btn sm" onclick="voOpen('my-office')">${I('pen',14)}編輯筆記</button>`)}
+    ${r.plan.length?`<div class="vo-rm-k">規劃中</div><div class="vo-plan">${r.plan.map(p=>`<span class="tag">${esc(p)}</span>`).join('')}</div>`:''}`}
+/* 房間資訊卡（視窗）：3D 版、幕僚團隊頁與編輯筆記用 */
+function voOpen(id){const r=VO_ROOM[id];if(!r)return;
+  modal(`<div class="vo-rm" style="--ac:${r.accent}">
+    <div class="vo-rm-img"><img src="${r.interior}" srcset="${r.thumb} 640w, ${r.interior} 1672w" sizes="(max-width:820px) 100vw, 760px" width="${VO_W}" height="${VO_H}" alt="${esc(r.name)}">${voInside(voPid(r))}<span class="vo-rm-en">${esc(r.en)}</span></div>
+    ${voBody(r,true)}
     <div class="acts"><button class="btn" onclick="closeModal()">返回辦公室</button></div></div>`,m=>m.querySelector('.modal').classList.add('vo-modal'))}
-async function voSaveNote(){const v=$('#vo_note').value;try{await Prefs.put('myoffice',{...(Prefs.get('myoffice')||{}),note:v});toast('已儲存')}catch(e){toast(e.message)}}
+
+/* ---------- 高清版：在同一個畫面切換全景與各間辦公室，不另外開視窗 ---------- */
+let VO_AT='';                                   // 目前看哪一間；空字串＝全景
+const VO_SEQ=['',...VO_ROOMS.map(r=>r.id)],VO_TAB={'my-office':'我的',athena:'秘書長',meeting:'會議室',lounge:'休憩區',reception:'大廳','hall-of-fame':'榮耀廊'};
+const voTab=id=>!id?'全景':VO_TAB[id]||GUI[VO_ROOM[id].slot].short.replace(/組$/,''),voStep=d=>VO_SEQ[(VO_SEQ.indexOf(VO_AT)+d+VO_SEQ.length)%VO_SEQ.length];
+function voStrip(){return`<nav class="vo-strip" aria-label="切換辦公室">${VO_SEQ.map(id=>{const r=VO_ROOM[id],b=r?voBadge(r):0,on=id===VO_AT;return`<button class="${on?'on':''}" ${on?'aria-current="true"':''} data-go="${id}" onclick="voShow('${id}')"><span class="vo-si">${r?voHead(r,28):`<span class="av mono vo-ic" style="width:28px;height:28px;background:var(--brand)">${I('building',15)}</span>`}${b?`<i class="vo-bd">${b}</i>`:''}</span>${esc(voTab(id))}</button>`}).join('')}</nav>`}
+function voRoom(r){return`<div class="vo-room" style="--ac:${r.accent}"><div><div class="vo-ri"><img class="lo" src="${r.thumb}" alt=""><img src="${r.interior}" width="${VO_W}" height="${VO_H}" alt="${esc(r.name)}">${voInside(voPid(r))}<span class="vo-rm-en">${esc(r.en)}</span>
+    ${[[-1,'l','左'],[1,'r','右']].map(([d,c])=>`<button class="vo-ar ${c}" onclick="voShow(voStep(${d}))" aria-label="${d<0?'上一間':'下一間'}：${esc(voTab(voStep(d)))}">${I('right',20)}</button>`).join('')}</div><p class="mute vo-tip"><span class="vo-kb">按鍵盤左右鍵換下一間，Esc 回全景</span><span class="vo-swipe">左右滑動圖片換下一間</span></p></div>
+    <div class="c vo-rm vo-side">${voBody(r)}</div></div>`}
+/* 換到某一間（空字串＝全景）；3D 版沿用原本的視窗 */
+function voShow(id){if(id&&!VO_ROOM[id])return;if(R!=='office'||Vo3.on())return id&&voOpen(id);
+  VO_AT=id;const v=$('#voView');if(!v)return render();const s=$('.vo-strip'),f=s.contains(document.activeElement);s.outerHTML=voStrip();v.innerHTML=voView();$('.vo-page').classList.toggle('in-room',!!id);
+  const n=$('.vo-strip'),b=n.querySelector('.on');n.scrollLeft=b.offsetLeft-(n.clientWidth-b.offsetWidth)/2;if(f)b.focus({preventScroll:true});
+  const top=n.getBoundingClientRect().top;if(top<0||top>innerHeight*.6)scrollTo(0,scrollY+top-70); // 從下方卡片點進來時，把畫面帶回上面
+  voMount()}
+/* 每次重畫後接上：全景放回場景；房間則接滑動手勢、補人物、先載好前後兩間 */
+function voMount(){if(!VO_AT||Vo3.on())return VoScene.mount();const el=$('.vo-ri');if(!el)return;const at=VO_AT;
+  let t=null;el.ontouchstart=e=>{t=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null};el.ontouchend=e=>{if(!t)return;const q=e.changedTouches[0],dx=q.clientX-t[0],dy=q.clientY-t[1];t=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)voShow(voStep(dx<0?1:-1))};
+  const s=voPid(VO_ROOM[at]);if(s&&!Poses.data[s])Poses.loadAll().then(()=>{if(VO_AT===at&&Poses.data[s]&&el.isConnected&&!el.querySelector('.vo-in'))el.querySelector('.vo-rm-en').insertAdjacentHTML('beforebegin',voInside(s))});
+  for(const d of[1,-1]){const r=VO_ROOM[voStep(d)];if(r)new Image().src=r.interior}}
+document.addEventListener('keydown',e=>{if(R!=='office'||Vo3.on()||$('#mask')||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||!(VO_AT||e.target.closest&&e.target.closest('.vo-strip')))return;
+  const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();voShow(voStep(d))}else if(e.key==='Escape'&&VO_AT)voShow('')});
+
+async function voSaveNote(){const v=$('#vo_note').value;try{await Prefs.put('myoffice',{...(Prefs.get('myoffice')||{}),note:v});toast('已儲存');if(R==='office'&&VO_AT==='my-office'){closeModal();voShow(VO_AT)}}catch(e){toast(e.message)}}
 
 /* ---------- 畫面 ---------- */
-function vOffice(){const t=today(),pf=Prefs.get('_prefs')||{},tod=VO_EXT.tod(),wx=VO_EXT.weather(),fest=VO_EXT.festival();
-  const cur=VO_TOD[pf.voTod]?pf.voTod:'',has=Object.keys((Prefs.get('_poses')||{}).slots||{}).length>0,mo=pf.voMotion!==false,d3=Vo3.on();
+/* 高清版主畫面：全景，或某一間辦公室 */
+function voView(){if(VO_AT)return voRoom(VO_ROOM[VO_AT]);const fest=VO_EXT.festival(),has=Object.keys((Prefs.get('_poses')||{}).slots||{}).length>0;
   /* 按鈕中心＝rooms.json 座標（可點範圍）；名牌另外往上錯開，不蓋住人物 */
   const hs=r=>{const st=r.slot?voStatus(r.slot):null,wk=r.slot?voWork(r.slot).list[0]:null;const b=voBadge(r);
-    return`<button class="vo-hs" data-room="${r.id}" style="left:${r.x}%;top:${r.y}%;--ac:${r.accent};--dx:${(r.lx-r.x).toFixed(2)};--dy:${((r.ly-r.y)*VO_H/VO_W).toFixed(2)}" onclick="voOpen('${r.id}')" aria-label="${esc(r.name)}${st?'，'+esc(st[1]):''}"${wk?` title="${esc(wk.tag+'：'+wk.text)}"`:''}>
+    return`<button class="vo-hs" data-room="${r.id}" style="left:${r.x}%;top:${r.y}%;--ac:${r.accent};--dx:${(r.lx-r.x).toFixed(2)};--dy:${((r.ly-r.y)*VO_H/VO_W).toFixed(2)}" onclick="voShow('${r.id}')" aria-label="${esc(r.name)}${st?'，'+esc(st[1]):''}"${wk?` title="${esc(wk.tag+'：'+wk.text)}"`:''}>
       <span class="vo-pill"><span class="vo-hs-a">${voHead(r,26)}${st?`<i class="vo-dot ${st[0]}"></i>`:''}</span><span class="vo-hs-t"><b>${esc(voTitle(r))}${wk?`<u class="k-${wk.kind}">${esc(voShort(r.slot))}</u>`:''}</b><small>${esc(r.en)}</small></span>${b?`<span class="vo-bd">${b}</span>`:''}</span></button>`};
+  return`<div class="vo-scroll" tabindex="0" aria-label="辦公室全景，手機可左右滑動"><div class="vo-stage" style="aspect-ratio:${VO_W}/${VO_H}"><div id="voScene"></div>${fest?`<img class="vo-layer" src="${fest}" alt="">`:''}
+    ${VO_ROOMS.map(hs).join('')}</div></div>
+  <p class="mute vo-tip">點房間或上面的按鈕，直接切換到那一間<span class="vo-swipe">，左右滑動看全景</span>${has?'。人物動作是情境動畫，工作狀態以名牌與下方標籤為準':''}</p>`}
+function vOffice(){const t=today(),pf=Prefs.get('_prefs')||{},tod=VO_EXT.tod(),wx=VO_EXT.weather();
+  const cur=VO_TOD[pf.voTod]?pf.voTod:'',has=Object.keys((Prefs.get('_poses')||{}).slots||{}).length>0,mo=pf.voMotion!==false,d3=Vo3.on();
   const staff=VO_ROOMS.filter(r=>r.slot);const ti=calItems(t,t);
-  let o=`<div class="vo-page">
+  let o=`<div class="vo-page${VO_AT&&!d3?' in-room':''}">
   <div class="vo-top"><div><div class="en-k">Hualien Team Virtual Office</div><h2 class="vo-h">花蓮業務中心・虛擬辦公室</h2></div><span class="sp"></span>
     <div class="vo-env"><span id="voClock">${esc(voNow())}</span><span class="tag" id="voTodTag">${VO_TOD[tod]}</span>${wx?`<span class="tag">${esc(wx.text)}</span>`:''}</div>
     <button class="btn" onclick="voToggle()">${I('grid',16)}切換到工作模式</button></div>
-  <div class="vo-ctl">${Vo3.can()?`<div class="vo-seg" role="group" aria-label="顯示方式">${[['hd','高清全景'],['3d','3D 互動']].map(([k,l])=>`<button class="${d3===(k==='3d')?'on':''}" aria-pressed="${d3===(k==='3d')}" onclick="setPref({voView:'${k}'})">${l}</button>`).join('')}</div>`:''}<div class="vo-seg" role="group" aria-label="窗外時段">${[['','自動'],...VO_PERIODS].map(([k,l])=>`<button class="${cur===k?'on':''}" aria-pressed="${cur===k}" onclick="setPref({voTod:'${k}'})">${l}</button>`).join('')}</div>
-    ${has||d3?`<div class="vo-seg"><button class="${mo?'on':''}" aria-pressed="${mo}" onclick="setPref({voMotion:${!mo}})">人物動態${mo?'開':'關'}</button></div>`:''}</div>
-${d3?`<div class="v3-wrap"><div id="vo3" class="v3"><div class="v3-load">3D 辦公室載入中…</div></div></div>`:`  <div class="vo-scroll" tabindex="0" aria-label="辦公室全景，手機可左右滑動"><div class="vo-stage" style="aspect-ratio:${VO_W}/${VO_H}"><div id="voScene"></div>${fest?`<img class="vo-layer" src="${fest}" alt="">`:''}
-    ${VO_ROOMS.map(hs).join('')}</div></div>`}
-  <p class="mute vo-tip">${d3?'名牌上的狀態和房間螢幕是系統裡的真實紀錄，點房間或人物看詳細內容；走動和對話是情境動畫':`點房間看詳細內容和功能<span class="vo-swipe">，左右滑動看全景</span>${has?'。人物動作是情境動畫，工作狀態以名牌與下方標籤為準':''}`}</p>
-  <div class="vo-m"><div class="vo-cards">${VO_ROOMS.map((r,i)=>{const st=r.slot?voStatus(r.slot):null;const b=voBadge(r);return`<button class="vo-card" data-room="${r.id}" style="--ac:${r.accent}" onclick="voOpen('${r.id}')"><span class="vo-cimg"><img src="${r.thumb}" width="640" height="360" alt="" loading="lazy"><em>${i+1}</em>${b?`<span class="vo-bd">${b}</span>`:''}</span>
+  <div class="vo-ctl">${Vo3.can()?`<div class="vo-seg" role="group" aria-label="顯示方式">${[['hd','高清全景'],['3d','3D 互動']].map(([k,l])=>`<button class="${d3===(k==='3d')?'on':''}" aria-pressed="${d3===(k==='3d')}" onclick="setPref({voView:'${k}'})">${l}</button>`).join('')}</div>`:''}<div class="vo-seg vo-pn" role="group" aria-label="窗外時段">${[['','自動'],...VO_PERIODS].map(([k,l])=>`<button class="${cur===k?'on':''}" aria-pressed="${cur===k}" onclick="setPref({voTod:'${k}'})">${l}</button>`).join('')}</div>
+    ${has||d3?`<div class="vo-seg vo-pn"><button class="${mo?'on':''}" aria-pressed="${mo}" onclick="setPref({voMotion:${!mo}})">人物動態${mo?'開':'關'}</button></div>`:''}</div>
+${d3?`<div class="v3-wrap"><div id="vo3" class="v3"><div class="v3-load">3D 辦公室載入中…</div></div></div>`:voStrip()+`<div id="voView">${voView()}</div>`}
+  ${d3?`<p class="mute vo-tip">名牌上的狀態和房間螢幕是系統裡的真實紀錄，點房間或人物看詳細內容；走動和對話是情境動畫</p>`:''}
+  <div class="vo-m"><div class="vo-cards">${VO_ROOMS.map((r,i)=>{const st=r.slot?voStatus(r.slot):null;const b=voBadge(r);return`<button class="vo-card" data-room="${r.id}" style="--ac:${r.accent}" onclick="voShow('${r.id}')"><span class="vo-cimg"><img src="${r.thumb}" width="640" height="360" alt="" loading="lazy"><em>${i+1}</em>${b?`<span class="vo-bd">${b}</span>`:''}</span>
       <span class="vo-cb">${voHead(r,30)}<span class="grow"><b>${esc(r.name)}</b><small>${esc((r.slot?pName(r.slot)+'・':'')+r.en)}</small></span></span>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}</button>`}).join('')}</div>
   </div>
   <div class="vo-bot">
-    <div class="c vo-team"><div class="ch">團隊動態<span class="sp"></span><span class="mute">依實際任務紀錄</span></div><div class="vo-tl">${staff.map(r=>{const st=voStatus(r.slot);return`<button class="vo-tm" onclick="voOpen('${r.id}')">${avatar(r.slot,40)}<b>${esc(pName(r.slot))}</b><small class="vo-st ${st?st[0]:''}">${st?esc(st[1]):esc(r.slot==='athena'?'秘書長':GUI[r.slot].short)}</small></button>`}).join('')}</div></div>
+    <div class="c vo-team"><div class="ch">團隊動態<span class="sp"></span><span class="mute">依實際任務紀錄</span></div><div class="vo-tl">${staff.map(r=>{const st=voStatus(r.slot);return`<button class="vo-tm" onclick="voShow('${r.id}')">${avatar(r.slot,40)}<b>${esc(pName(r.slot))}</b><small class="vo-st ${st?st[0]:''}">${st?esc(st[1]):esc(r.slot==='athena'?'秘書長':GUI[r.slot].short)}</small></button>`}).join('')}</div></div>
     <div class="c vo-today"><div class="ch">今日重點<span class="sp"></span><a class="link" onclick="go('cal')">行事曆</a></div>${ti.length?ti.slice(0,4).map(i=>`<div class="row"><b class="tm">${esc(i.time||'全天')}</b><span class="bar-v" style="background:${i.color}"></span><span class="grow">${esc(i.title)}</span></div>`).join(''):'<div class="empty-s">今天沒有排定的行程</div>'}</div>
   </div></div>`;
   return o}
