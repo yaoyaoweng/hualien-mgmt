@@ -165,6 +165,7 @@ function vDash(){
   if(typeof postNote==='function')o+=postNote();
   if(typeof ptCard==='function')o+=ptCard();
   if(typeof rmCard==='function')o+=rmCard();
+  if(typeof dyCard==='function')o+=dyCard();
   if(ROLE==='boss'&&!CLOUD&&days>14)o+=`<div class="note warn b12">${I('alert',16)} ${days>900?'還沒有備份過':'已經 '+days+' 天沒備份'}，換手機或清除瀏覽器會讓資料消失。<a href="#settings">前往備份</a></div>`;
   // 今日行程
   o+=`<div class="c b4"><div class="ch">今日行程<span class="sp"></span><span class="mute">${todayItems.length} 項</span></div>${todayItems.length?todayItems.slice(0,5).map(i=>`<div class="row"><b class="tm">${esc(i.time||'全天')}</b><span class="bar-v" style="background:${i.color}"></span><span class="grow">${esc(i.title)}</span></div>`).join(''):'<div class="empty-s">今天沒有排定的行程</div>'}</div>`;
@@ -347,7 +348,7 @@ function batchRoster(){modal(`<h2>批次貼上名冊</h2><p class="mute">一行�
 /* ========== 教育訓練組 ========== */
 function vEdu(){
   const ed=can('edu');const lead=ROLE==='boss'||!!GROUPS[ROLE];
-  const list0=[['courses','月課表'],['line','LINE 通知'],['plan','年度預排'],['draw','主持／記錄'],['duty','值星表'],...(lead?[['hours','授課時數認證']]:[]),['reg','課程報名'],['calset','課表設定']];
+  const list0=[['courses','月課表'],['line','LINE 通知'],['plan','年度預排'],['draw','主持／記錄'],['duty','值星表'],...(lead?[['daily','每日學習'],['hours','授課時數認證']]:[]),['reg','課程報名'],['calset','課表設定']];
   const tab=list0.some(x=>x[0]===TAB.edu)?TAB.edu:'courses';TAB.edu=tab;
   let h=personaHead('edu')+lockNote('edu')+tabs('edu',list0,'courses');
   if(tab==='courses'||tab==='line'){
@@ -356,6 +357,7 @@ function vEdu(){
     if(tab==='courses'&&ed)h+=gcalOn()?`<div class="bar"><span class="gdot" style="--gc:#4C6E9E"></span><span class="mute">${gcalStatus()}</span><span class="sp"></span><button class="btn sm" onclick="gcalSyncMonth('${m}')">同步本月到 Google</button><button class="btn sm" onclick="gcalSyncYear('${m.slice(0,4)}')">同步全年</button></div>`:ROLE==='boss'?`<div class="bar"><span class="mute">課程可以自動同步到 Google 行事曆</span><button class="btn sm gold" onclick="gcalSetup()">連結 Google 行事曆</button></div>`:'';
     h+=tab==='courses'?calEditor(m,ed):lineView(m);
   }
+  if(tab==='daily')h+=dyView();
   if(tab==='plan')h+=planView(ed);
   if(tab==='draw'){
     const d=S.edu.draw;const rows=d.rows.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type));

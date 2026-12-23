@@ -1,6 +1,6 @@
 /* 花蓮業務中心 AI 營運管理系統 — 共用核心（工具、資料、檔案產生） */
 "use strict";
-const VER='2.24.0', KEY='hl_mgmt_v1';
+const VER='2.25.0', KEY='hl_mgmt_v1';
 
 /* ---------- 小工具 ---------- */
 const $=s=>document.querySelector(s);
@@ -136,7 +136,7 @@ function blank(){return{
   ver:2,
   team:{bossName:'',bossHash:'',groups:Object.fromEntries(GK.map(k=>[k,{chair:'',vice:'',hash:''}])),locked:{}},
   announcements:[],tasks:[],log:[],roster:[],calendar:[],
-  edu:{courses:[],draw:{year:new Date().getFullYear(),hostWd:1,recWd:1,gap:6,rows:[]},duty:{members:[],rows:[],wd:1,year:new Date().getFullYear()},plan:{rules:[],exclude:[],deleted:[]},minutes:[],cal:{hosts:[],venues:[],extra:{},holidays:{},seeded:false},cert:{center:'花蓮',depts:{},months:{}}},
+  edu:{courses:[],draw:{year:new Date().getFullYear(),hostWd:1,recWd:1,gap:6,rows:[]},duty:{members:[],rows:[],wd:1,year:new Date().getFullYear()},plan:{rules:[],exclude:[],deleted:[]},minutes:[],cal:{hosts:[],venues:[],extra:{},holidays:{},seeded:false},cert:{center:'花蓮',depts:{},months:{}},daily:{on:true,days:{}}},
   biz:{months:{},lottery:[],eipLog:[]},
   org:{recruits:[],plans:[],claims:[]},
   fin:{entries:[],opening:{'公基金':'','營運基金':'','教育訓練費用':''},cats:{'收入':[],'支出':[]},checks:{},bdays:[],bdayDates:{},bdayDone:{}},
