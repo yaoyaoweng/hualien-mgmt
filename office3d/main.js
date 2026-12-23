@@ -1,0 +1,156 @@
+/* ========== 3D 虛擬辦公室：畫面、操作、人物行程 ==========
+   資料與權限一律用 office.js 的 voWork()／voSummary()／voOpen()，這裡不另外讀寫資料。
+   頭上的文字與房間螢幕＝系統真實紀錄；人物在哪裡走動＝情境動畫（依有沒有待辦決定坐著工作或走動）。 */
+import * as T from './three.office.min.js';
+import {buildWorld,NAV,ROOM,BOUND} from './world.js';
+import {makeLights} from './light.js';
+import {makePerson} from './people.js';
+const PI=Math.PI,{clamp,lerp}=T.MathUtils,rand=(a,b)=>a+Math.random()*(b-a),pick=L=>L[Math.floor(Math.random()*L.length)];
+const lite=()=>matchMedia('(max-width:820px),(pointer:coarse)').matches;
+
+/* 站位：[x, z, 面向, 姿勢, 動作]；desk 是自己的座位，room 是自己房間內的其他位置 */
+const arc=(cx,cz,r,a)=>[cx+Math.sin(a)*r,cz+Math.cos(a)*r,a+PI];
+const SPOT={
+  athena:{desk:[4.1,-9.22,0,'sit','type'],room:[[2,-9.5,.5,'stand','read'],[2.72,-6.62,2.5,'sit','read'],[6.4,-7.5,.4,'stand','phone']]},
+  edu:{desk:[-8.12,-3.75,-PI/2,'sit','type'],room:[[-9.9,-3.3,.1,'stand','present'],[-8.5,-.9,-1.2,'stand','read']]},
+  org:{desk:[13.6,-2.6,PI/2,'sit','type'],room:[[...arc(11.6,-3,1.7,PI),'sit','talk'],[9.2,-1.75,.3,'stand','phone'],[...arc(11.6,-3,1.7,2.6),'sit','read']]},
+  biz:{desk:[13.6,1.3,PI/2,'sit','type'],room:[[10.9,.12,.25,'stand','present'],[9.3,.2,PI,'stand','read'],[9,2.2,.5,'stand','phone']]},
+  info:{desk:[-11.4,2.84,PI,'sit','type'],room:[[-12.58,5.3,1.4,'sit','read'],[-13.7,4.5,-.6,'stand','read']]},
+  fin:{desk:[13.6,5.1,PI/2,'sit','type'],room:[[10.2,4,PI*.8,'stand','read'],[10.35,6,PI,'sit','read'],[12.9,4,-.5,'stand','phone']]},
+};
+const SHARED=[[4.7,-1.95,.5,'stand','cup'],[5.9,-1.95,-.5,'stand','cup'],[...arc(1.5,1.9,1.95,2.62),'sit','cup'],[...arc(1.5,1.9,1.95,3.66),'sit','talk'],[-.43,3.18,2.1,'sit','read'],[3.38,3.18,-2.1,'sit','cup'],[8.5,9,PI,'stand','idle'],[-1.4,10.3,1.2,'stand','talk'],[-.2,10.3,-1.2,'stand','cup'],
+  ...[0,1,2,3,4].map(i=>[...arc(-4.8,.9,1.12,.95+i*1.257),'sit',i%2?'talk':'read']),[-6.3,-3,.4,'stand','cup'],[-3,5.4,.2,'stand','read']];
+const COLOR={over:'#B0475A',back:'#B07A3B',review:'#B07A3B',busy:'#C99A3E',routine:'#6E9A5E',none:'#9AA59A'};
+
+let X=null; // 只建立一次，切換頁面再回來不用重載
+export function mount(slot){if(!X)X=create();slot.replaceWith(X.el);X.resume();return X}
+
+function create(){
+  const LT=lite(),el=document.createElement('div');el.className='v3';el.innerHTML='<canvas class="v3-c" tabindex="0" aria-label="3D 虛擬辦公室，可拖曳旋轉、縮放，點房間進入"></canvas><div class="v3-l"></div><div class="v3-ui"><div class="v3-btns"><button data-a="look" title="換自己角色的造型" hidden>換造型</button><button data-a="walk" title="用自己的角色走進辦公室">走進去</button><button data-a="in" aria-label="放大">＋</button><button data-a="out" aria-label="縮小">−</button><button data-a="home">全景</button></div><div class="v3-hint"></div><div class="v3-card" hidden></div></div>';
+  const cv=el.querySelector('canvas'),lay=el.querySelector('.v3-l'),card=el.querySelector('.v3-card'),hint=el.querySelector('.v3-hint');
+  const R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});let dpr=Math.min(devicePixelRatio||1,LT?1.75:2);R.setPixelRatio(dpr);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;R.toneMapping=T.NeutralToneMapping;
+  const scene=new T.Scene(),W=buildWorld(scene,{lite:LT}),light=makeLights(scene,R,W,{lite:LT});
+  const cam=new T.PerspectiveCamera(32,16/9,.5,700),ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.09;ctl.minDistance=4;ctl.minPolarAngle=.2;ctl.maxPolarAngle=1.38;ctl.screenSpacePanning=false;ctl.rotateSpeed=.6;ctl.zoomSpeed=.8;ctl.enableZoom=false;ctl.touches={ONE:1,TWO:3};
+  let w=1,h=1,dirty=true,fly=null,walk=false,focus=null,alive=false,last=0,clock=0;
+  const home=()=>{const a=w/h,f=Math.tan(cam.fov*PI/360),d=Math.max((a>1.2?34:26)/(2*f*a),(a>1.2?17:15)/f*.62);return{t:new T.Vector3(0,0,a>1.2?.5:.8),d,p:a>1.2?.84:.74,a:0}};
+  const posOf=v=>new T.Vector3(v.t.x+v.d*Math.sin(v.p)*Math.sin(v.a),v.t.y+v.d*Math.cos(v.p),v.t.z+v.d*Math.sin(v.p)*Math.cos(v.a));
+  const goView=(v,ms=1100)=>{const q=posOf(v);if(!ms){cam.position.copy(q);ctl.target.copy(v.t);ctl.update();fly=null;dirty=true;return}fly={p0:cam.position.clone(),t0:ctl.target.clone(),p1:q,t1:v.t,k:0,ms};ctl.enabled=false};
+  const size=()=>{const r=el.getBoundingClientRect();if(!r.width)return;const nw=Math.round(r.width),nh=Math.round(r.height);if(nw===w&&nh===h)return;const first=w===1;w=nw;h=nh;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h>1.2?32:38;cam.updateProjectionMatrix();W.halo.uniforms.h.value=h*dpr/(2*Math.tan(cam.fov*PI/360));ctl.maxDistance=home().d*1.3;if(first)goView(home(),0);dirty=true};
+  new ResizeObserver(size).observe(el);
+
+  /* ---------- 人物 ---------- */
+  const slots=['athena','edu','org','biz','info','fin'],P={},all=[];
+  for(const s of[...slots,'me']){const p=P[s]=makePerson(s);all.push(p);scene.add(p.root);p.work={kind:'none',list:[]}}
+  const ring=new T.Mesh(new T.RingGeometry(.36,.44,40),new T.MeshBasicMaterial({color:'#d9a94e',transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=-PI/2;ring.position.y=.03;scene.add(ring);
+  const mark=new T.Mesh(new T.RingGeometry(.16,.24,32),new T.MeshBasicMaterial({color:'#fff3d6',transparent:true,opacity:0,depthWrite:false}));mark.rotation.x=-PI/2;scene.add(mark);
+  const sitDown=(p,s)=>{p.yawT=s[2];p.act=s[4];if(s[3]==='sit'){p.slide={x:s[0],z:s[1],k:0,x0:p.x,z0:p.z};p.sitT=1}else p.sitT=0};
+  const place=(p,s)=>{p.path=null;p.slide=null;p.speed=0;p.set(s[0],s[1],s[2]);p.act=s[4];p.sitT=p.sit=s[3]==='sit'?1:0;p.spot=s};
+  const goSpot=(p,s,carry)=>{ // 起身 → 走到座位旁 → 坐下
+    const a=NAV.nearest(s[0],s[1]),bx=NAV.x0+(a[0]+.5)*NAV.s,bz=NAV.z0+(a[1]+.5)*NAV.s,b=s[3]==='sit'?[bx,bz]:[s[0],s[1]];p.spot=s;p.act=carry?'read':'idle';
+    const start=()=>{const L=NAV.path(p.x,p.z,b[0],b[1]);if(!L){place(p,s);return}p.go(L,()=>sitDown(p,s))};
+    if(p.sit>.4||p.sitT){p.sitT=0;const f=NAV.nearest(p.x,p.z);p.slide={x:NAV.x0+(f[0]+.5)*NAV.s,z:NAV.z0+(f[1]+.5)*NAV.s,k:0,x0:p.x,z0:p.z,then:start}}else start()};
+  const busyKind=k=>k==='over'||k==='back'||k==='busy';
+  const taken=s=>all.some(p=>p.spot===s);
+  const deskOf=s=>SPOT[s].desk;
+  const next=p=>{const k=p.work.kind,S0=SPOT[p.slot],r=Math.random(),atDesk=p.spot===S0.desk;
+    if(k==='review'&&p.slot!=='athena'&&atDesk&&r<.45){p.until=clock+rand(12,18);const s=[5.6,-6,PI+.3,'stand','read'];if(!all.some(q=>q!==p&&Math.hypot(q.x-5.6,q.z+6)<1.2))return goSpot(p,s,true)} // 拿文件去秘書長辦公室等核可
+    if(busyKind(k)||k==='review'){if(!atDesk){p.until=clock+rand(40,75);return goSpot(p,S0.desk,p.act==='read')}p.until=clock+rand(12,20);const L=S0.room.filter(s=>!taken(s));return L.length&&r<.6&&goSpot(p,pick(L),true)}
+    if(!atDesk&&r<.5&&!taken(S0.desk)){p.until=clock+rand(24,44);return goSpot(p,S0.desk)}
+    const L=(r>.72?S0.room:SHARED).filter(s=>!taken(s)&&s!==p.spot);if(L.length){p.until=clock+rand(14,26);goSpot(p,pick(L))}};
+  const start=()=>{const free=slots.filter(s=>!busyKind(P[s].work.kind)&&P[s].work.kind!=='review');slots.forEach((s,i)=>{const p=P[s];place(p,SPOT[s].desk);p.until=rand(6,40)});
+    if(motion())free.slice().sort(()=>Math.random()-.5).slice(0,Math.max(0,free.length-2)).forEach((s,i)=>{if(i===0){P[s].until=.6;return}const L=(i%2?SHARED:SPOT[s].room).filter(q=>!taken(q));place(P[s],pick(L));P[s].until=rand(8,24)});
+    place(P.me,[-4.1,-9.2,0,'sit','type'])};
+  const motion=()=>VoScene.motion();
+  const direct=dt=>{let walking=slots.filter(s=>P[s].path||P[s].slide).length;for(const s of slots){const p=P[s];if(p.path||p.slide)continue;if(clock>p.until){if(walking>=3){p.until=clock+rand(2,5);continue}next(p);if(p.path||p.slide)walking++}}
+    for(const s of slots){const p=P[s];p.lookAt=null;if(p.path)continue;let best=2.3;for(const q of all){if(q===p||(p.act==='type'&&q!==P.me))continue;const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<best&&(q===P.me||p.act==='talk'||p.act==='cup')){best=d;p.lookAt=q}}
+      const near=p.lookAt===P.me&&(walk||P.me.path);if(near&&!p.greet&&p.act!=='type'){p.greet=clock+2.4;p.keep=p.act;p.act='wave'}if(p.greet&&clock>p.greet&&p.act==='wave')p.act=p.keep;if(p.greet&&!near&&clock>p.greet+6)p.greet=0}};
+  const settle=()=>{for(const s of slots)if(P[s].spot!==SPOT[s].desk||P[s].path||P[s].slide)place(P[s],SPOT[s].desk);for(const p of all)p.pose(.6)};
+  const slides=dt=>{for(const p of all){const s=p.slide;if(!s)continue;s.k=Math.min(1,s.k+dt/.7);const e=s.k*s.k*(3-2*s.k);p.x=lerp(s.x0,s.x,e);p.z=lerp(s.z0,s.z,e);if(s.k>=1){p.slide=null;s.then&&s.then()}}};
+
+  /* ---------- 標籤 ---------- */
+  const tag=(cls,html,on)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.innerHTML=html;b.onclick=on;lay.append(b);return b};
+  const rl={},pl={};for(const r of VO_ROOMS)rl[r.id]=tag('v3-r','',()=>openRoom(r.id));for(const s of slots)pl[s]=tag('v3-p','',()=>openPerson(s));
+  const v=new T.Vector3();const put=(e,x,y,z,show)=>{v.set(x,y,z).project(cam);const on=show&&v.z<1&&Math.abs(v.x)<1.05&&v.y<1.05&&v.y>-1.05;if(e._on!==on){e._on=on;e.style.display=on?'':'none'}if(on){const hw=(e._w||60)/2+6,px=Math.round(clamp((v.x+1)*w/2,hw,w-hw)*10)/10,py=Math.round((1-v.y)*h*5)/10;e.style.transform=`translate(${px}px,${py}px) translate(-50%,-100%)`;e._x=px;e._y=py;e._z=v.z}};
+  const labels=()=>{const D=cam.position.distanceTo(ctl.target),near=D<16,far=D>home().d*.8;lay.classList.toggle('near',near);lay.classList.toggle('far',far);
+    for(const r of VO_ROOMS){const L=ROOM[r.id].label;put(rl[r.id],L[0],L[1],L[2],!walk&&(!near||focus===r.id))}
+    const T0=slots.map(s=>{const p=P[s];put(pl[s],p.x,lerp(p.H+.22,p.H-.28,p.sit),p.z,true);return pl[s]}).filter(e=>e._on).sort((a,b)=>b._y-a._y);
+    // 兩個名牌太近時，後面那個往上讓開
+    T0.forEach((e,i)=>{let up=0;for(let j=0;j<i;j++){const o=T0[j],hw=((o._w||90)+(e._w||90))/2;if(Math.abs(o._x-e._x)<hw&&Math.abs(o._y-o._u-(e._y-up))<34)up=e._y-(o._y-o._u)+36}e._u=up;if(up)e.style.transform=`translate(${e._x}px,${e._y-up}px) translate(-50%,-100%)`;e.style.zIndex=String(Math.round((1-e._z)*1e4))});
+    // 房間名牌被人物名牌蓋住時先收起來（人物名牌已看得出是哪一間）
+    for(const k in rl){const e=rl[k];if(!e._on)continue;const hit=T0.some(o=>Math.abs(o._x-e._x)<((o._w||90)+(e._w||60))/2-4&&o._y-o._u>e._y-24&&e._y>o._y-o._u-36);if(e._hid!==hit){e._hid=hit;e.style.visibility=hit?'hidden':''}}};
+  const cut=(t,n)=>{t=String(t||'');return t.length>n?t.slice(0,n)+'…':t};
+
+  /* ---------- 房間裡的螢幕：畫系統真實資料 ---------- */
+  const F='"Noto Sans TC","Inter",sans-serif';
+  const wrap=(g,t,x,y,W0,lh,max)=>{let l='',n=0;for(const ch of String(t)){if(g.measureText(l+ch).width>W0){if(n===max-1){g.fillText(l.slice(0,-1)+'…',x,y);return y+lh}g.fillText(l,x,y);y+=lh;l=ch;n++}else l+=ch}g.fillText(l,x,y);return y+lh};
+  const draw=s=>{const g=s.c.getContext('2d'),W0=s.c.width,H0=s.c.height,r=VO_ROOM[s.id],m=H0*.09;g.textBaseline='top';
+    if(s.part==='sign'){g.fillStyle='#d9d2c6';g.fillRect(0,0,W0,H0);g.textAlign='center';g.fillStyle='#8a6a34';g.font=`600 ${H0*.42}px ${F}`;g.fillText('花蓮業務中心',W0/2,H0*.16);g.font=`500 ${H0*.13}px "Playfair Display",serif`;g.fillText('H U A L I E N   T E A M',W0/2,H0*.68);g.textAlign='left';s.t.needsUpdate=true;return}
+    const work=r.slot?P[r.slot].work:null;g.fillStyle='#131a20';g.fillRect(0,0,W0,H0);const q=g.createLinearGradient(0,0,W0,H0);q.addColorStop(0,'rgba(255,255,255,.08)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,W0,H0);g.fillStyle=r.accent;g.fillRect(0,0,W0,H0*.035);
+    let title=r.name,L=[];if(s.part==='wall')L=s.id==='meeting'?(calItems(today(),today()).slice(0,4).map(i=>(i.time||'全天')+' '+i.title)):voSummary(r);
+    else if(s.part==='side1'&&canSee('info')&&voLead()){title='近期貼文';L=S.info.posts.filter(p=>p.date>=today()&&p.status!=='取消').sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4).map(p=>fmtShort(p.date)+' '+(p.topic||p.kind))}
+    else if(s.part==='side2'){title='本月進度';L=voSummary(r)}
+    else if(work&&work.list.length){title=work.list[0].tag;L=work.list.slice(0,3).map(i=>i.text)}else L=voSummary(r).slice(0,2);
+    if(s.id==='meeting'){title='今天的行程';if(!L.length)L=['今天沒有排定的行程']}if(!L.length)L=['目前沒有資料'];
+    g.fillStyle='#f3e6cd';g.font=`600 ${H0*.115}px ${F}`;g.fillText(cut(title,14),m,m*1.1);g.font=`400 ${H0*.088}px ${F}`;let y=H0*.32;const lh=H0*.125;for(const t of L.slice(0,4)){if(y>H0-lh)break;g.fillStyle=r.accent;g.beginPath();g.arc(m+H0*.015,y+H0*.05,H0*.014,0,7);g.fill();g.fillStyle='#e4e9ec';y=wrap(g,t,m+H0*.055,y,W0-m*2-H0*.05,lh,2)+H0*.02}s.t.needsUpdate=true};
+
+  /* ---------- 資料更新 ---------- */
+  let sig='';
+  const sync=()=>{light.set(VO_EXT.tod());const g=JSON.stringify([slots.map(s=>[voWork(s),pName(s),Portraits.urls[s]]),VO_ROOMS.map(r=>[voSummary(r),voBadge(r),voTitle(r)]),today()]);if(g===sig)return;const first=!sig;sig=g;
+    for(const s of slots){const k=P[s].work=voWork(s),i=k.list[0];pl[s].style.setProperty('--k',i?COLOR[k.kind]:'transparent');pl[s].innerHTML=`${avatar(s,24)}<span><b>${esc(pName(s))}</b>${i?`<small><i style="background:${COLOR[k.kind]}"></i>${esc(i.tag)}<em>：${esc(cut(i.text,15))}</em></small>`:''}</span>`;pl[s]._w=0;pl[s].setAttribute('aria-label',pName(s)+(i?'，'+i.tag+'：'+i.text:''))}
+    for(const r of VO_ROOMS){const b=voBadge(r);rl[r.id].innerHTML=`<i style="background:${r.accent}"></i>${esc(r.id==='my-office'?voTitle(r):r.name)}${b?`<span class="vo-bd">${b}</span>`:''}`}
+    W.screens.forEach(draw);if(first){start();setLook((Prefs.get('_prefs')||{}).voMe)}if(focus)info(focus);requestAnimationFrame(()=>{for(const s of slots)pl[s]._w=pl[s].offsetWidth;for(const k in rl)rl[k]._w=rl[k].offsetWidth;dirty=true});dirty=true};
+  document.fonts&&document.fonts.ready.then(()=>{W.screens.forEach(draw);dirty=true});
+
+  /* ---------- 房間卡 ---------- */
+  const info=id=>{const r=VO_ROOM[id];focus=id;const k=r.slot?P[r.slot].work:null,st=r.slot?voStatus(r.slot):null,{ok}=voActs(r);
+    card.innerHTML=`<div class="v3-ch">${r.slot?avatar(r.slot,38):`<i style="background:${r.accent}"></i>`}<div class="grow"><b>${esc(voTitle(r))}</b><small>${esc(r.slot?r.name:r.en)}</small></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}<button class="v3-x" aria-label="關閉">✕</button></div>`+
+      (k&&k.list.length?`<ul>${k.list.slice(0,4).map(i=>`<li><span style="color:${COLOR[i.kind]}">${esc(i.tag)}</span>${esc(i.text)}</li>`).join('')}</ul>`:`<p>${voSummary(r).map(esc).join('<br>')}</p>`)+
+      `<div class="v3-ca">${ok.slice(0,3).map((a,i)=>`<button class="btn sm" data-i="${i}">${esc(a[0])}</button>`).join('')}<button class="btn sm pri" data-i="more">全部功能</button></div>`;
+    card.hidden=false;card.querySelector('.v3-x').onclick=()=>{close();if(!walk)goView(home())};card.querySelectorAll('.v3-ca button').forEach(b=>b.onclick=()=>{if(b.dataset.i==='more')voOpen(id);else{const[,ro,tk,tv]=ok[+b.dataset.i];voGo(ro,tk,tv)}});dirty=true};
+  const close=()=>{focus=null;card.hidden=true;dirty=true};
+  const openRoom=id=>{info(id);if(walk)return;const[x,y,z,d]=ROOM[id].view;goView({t:new T.Vector3(x,y,z+(w/h<1.2?.6:0)),d:d*(w/h>1.2?1:1.25),p:.88,a:x*-.018})};
+  const openPerson=s=>{const p=P[s],r=VO_ROOMS.find(r=>r.slot===s);info(r.id);if(!walk)goView({t:new T.Vector3(p.x,1,p.z),d:w/h>1.2?7.5:9,p:1,a:clamp(p.sit>.5?Math.sin(p.yaw)*.75:0,-.9,.9)});if(p.act!=='type'&&!p.path){p.keep=p.act;p.act='wave';p.greet=clock+2.2}};
+
+  /* ---------- 自己的角色 ---------- */
+  let me=P.me;const LK=['me','me2'];const setLook=(k,keep)=>{if(!LK.includes(k)||me.look0===k)return;const n=makePerson(k);n.slot='me';n.look0=k;scene.remove(me.root);scene.add(n.root);all[all.indexOf(me)]=n;n.work=me.work;n.set(me.x,me.z,me.yaw);n.sit=n.sitT=me.sitT;n.act=me.act;n.spot=me.spot;P.me=me=n;me.pose(.03);dirty=true;if(keep)Prefs.put('_prefs',{...(Prefs.get('_prefs')||{}),voMe:k}).catch(()=>{})};me.look0='me';
+  const meGo=(x,z)=>{x=clamp(x,BOUND[0]+.4,BOUND[2]-.4);z=clamp(z,BOUND[1]+.4,BOUND[3]-.4);const run=()=>{const L=NAV.path(me.x,me.z,x,z);if(L){me.act='idle';me.go(L);const e=L[L.length-1];mark.position.set(e[0],.035,e[1]);mark.material.opacity=.95}};me.max=1.9;me.spot=null;
+    if(me.sit>.3||me.sitT){me.sitT=0;const f=NAV.nearest(me.x,me.z);me.slide={x:NAV.x0+(f[0]+.5)*NAV.s,z:NAV.z0+(f[1]+.5)*NAV.s,k:0,x0:me.x,z0:me.z,then:run}}else run()};
+  const setWalk=on=>{walk=on;close();const b=el.querySelector('[data-a=walk]');b.classList.toggle('on',on);b.textContent=on?'離開走動':'走進去';el.querySelector('[data-a=look]').hidden=!on;ctl.minAzimuthAngle=-Infinity;ctl.maxAzimuthAngle=Infinity;
+    if(on){if(me.sit>.3)meGo(-4.1,-4.6);goView({t:new T.Vector3(me.x,1.25,me.z),d:7.5,p:1.02,a:0});say(LT?'點地板就會走過去，兩指可轉動視角':'點地板或按方向鍵走動，拖曳可轉動視角')}else goView(home())};
+  const keys={};cv.addEventListener('keydown',e=>{const k={ArrowUp:'u',w:'u',ArrowDown:'d',s:'d',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'}[e.key];if(k&&walk){keys[k]=1;e.preventDefault()}});addEventListener('keyup',e=>{const k={ArrowUp:'u',w:'u',ArrowDown:'d',s:'d',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'}[e.key];if(k)keys[k]=0});cv.addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+  const drive=()=>{const x=(keys.r?1:0)-(keys.l?1:0),y=(keys.d?1:0)-(keys.u?1:0);if(!x&&!y){if(me.keyed){me.keyed=false;me.path=null}return}if(me.sitT||me.slide)return;const a=Math.atan2(cam.position.x-ctl.target.x,cam.position.z-ctl.target.z),l=Math.hypot(x,y),dx=(x*Math.cos(a)+y*Math.sin(a))/l,dz=(-x*Math.sin(a)+y*Math.cos(a))/l;
+    for(const t of[0,.5,-.5,1,-1]){const qx=dx*Math.cos(t)-dz*Math.sin(t),qz=dx*Math.sin(t)+dz*Math.cos(t);if(NAV.free(me.x+qx*.3,me.z+qz*.3)&&NAV.free(me.x+qx*.55,me.z+qz*.55)){me.max=1.9;me.keyed=true;me.act='idle';me.path=[[me.x,me.z],[me.x+qx*1.2,me.z+qz*1.2]];me.pi=1;me.done=null;return}}me.path=null};
+  let zone='';const zones=()=>{const r=Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return me.x>q[0]&&me.x<q[2]&&me.z>q[1]&&me.z<q[3]})||'';if(r!==zone){zone=r;if(r)info(r);else close()}};
+
+  /* ---------- 點擊 ---------- */
+  let dn=null;const ray=new T.Raycaster(),fl=new T.Plane(new T.Vector3(0,1,0),0),nd=new T.Vector2();
+  cv.addEventListener('pointerdown',e=>{ctl.enableZoom=true;dn=dn?null:{x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId};cv.focus({preventScroll:true})});el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')ctl.enableZoom=false});
+  addEventListener('pointerup',e=>{const d=dn;if(!d||e.pointerId!==d.id){dn=null;return}dn=null;if(e.target!==cv||Math.hypot(e.clientX-d.x,e.clientY-d.y)>7||performance.now()-d.t>500)return;tap(e.clientX,e.clientY)});
+  const tap=(cx,cy)=>{const b=cv.getBoundingClientRect(),x=cx-b.left,y=cy-b.top;let hit=null,bd=1e9;for(const s of slots){const p=P[s];v.set(p.x,p.H*(.55-.12*p.sit),p.z);const dist=cam.position.distanceTo(v);v.project(cam);const px=(v.x+1)*w/2,py=(1-v.y)*h/2,r=Math.max(16,.62*h/(2*Math.tan(cam.fov*PI/360))/dist),q=Math.hypot(px-x,(py-y)*.6);if(q<r&&q<bd){bd=q;hit=s}}if(hit)return openPerson(hit);
+    ray.setFromCamera(nd.set(x/w*2-1,1-y/h*2),cam);const o=ray.ray.intersectPlane(fl,v);if(!o)return;const X0=o.x,Z0=o.z,r=Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return X0>q[0]&&X0<q[2]&&Z0>q[1]-.6&&Z0<q[3]});if(!walk&&r&&r!==focus)return openRoom(r);if(X0>BOUND[0]&&X0<BOUND[2]&&Z0>BOUND[1]&&Z0<BOUND[3])meGo(X0,Z0)};
+  el.querySelector('.v3-btns').onclick=e=>{const a=e.target.dataset.a;if(a==='walk')setWalk(!walk);else if(a==='look')setLook(me.look0==='me'?'me2':'me',true);else if(a==='home'){if(walk)setWalk(false);else{close();goView(home())}}else if(a){const d=cam.position.clone().sub(ctl.target),k=clamp(d.length()*(a==='in'?.72:1.38),ctl.minDistance,ctl.maxDistance);d.setLength(k);fly={p0:cam.position.clone(),t0:ctl.target.clone(),p1:ctl.target.clone().add(d),t1:ctl.target.clone(),k:0,ms:350}}};
+  let hintT=0;const say=(t,ms=5200)=>{hint.textContent=t;hint.classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>hint.classList.remove('on'),ms)};
+  ctl.addEventListener('change',()=>dirty=true);
+
+  /* ---------- 每一格 ---------- */
+  let slow=0,cnt=0,acc=0,eco=0;const _d=new T.Vector3();
+  const update=dt=>{clock+=dt;direct(dt);if(walk)drive();slides(dt);for(const p of all){p.step(dt,all);p.pose(dt)}W.tick(clock);if(walk)zones();if(mark.material.opacity>0)mark.material.opacity=Math.max(0,mark.material.opacity-dt*(me.path?.25:1.6))};
+  const step=(dt,mv)=>{
+    if(light.tick(dt))dirty=true;if(VO_EXT.tod()!==X.tod){X.tod=VO_EXT.tod();light.set(X.tod)}
+    const mx=me.x,mz=me.z;if(mv){update(dt);dirty=true}else{if(X.mv!==false)settle();clock+=dt;if(walk)drive();if(me.path||me.slide||me.sit!==me.sitT){slides(dt);me.step(dt,all);me.pose(dt);if(walk)zones();dirty=true}}X.mv=mv;
+    if(walk&&!fly&&(me.x!==mx||me.z!==mz)){_d.set(me.x-ctl.target.x,0,me.z-ctl.target.z).multiplyScalar(1-Math.exp(-6*dt));ctl.target.add(_d);cam.position.add(_d);dirty=true}
+    if(fly){fly.k=Math.min(1,fly.k+dt*1000/fly.ms);const e=fly.k<.5?4*fly.k**3:1-(-2*fly.k+2)**3/2;cam.position.lerpVectors(fly.p0,fly.p1,e);ctl.target.lerpVectors(fly.t0,fly.t1,e);cam.lookAt(ctl.target);dirty=true;if(fly.k>=1){fly=null;ctl.enabled=true;ctl.update()}}
+    else{ctl.update();const t=ctl.target,cx=clamp(t.x,BOUND[0],BOUND[2])-t.x,cz=clamp(t.z,BOUND[1],BOUND[3])-t.z;if(cx||cz){t.x+=cx;t.z+=cz;cam.position.x+=cx;cam.position.z+=cz}}};
+  const paintNow=()=>{dirty=false;ring.position.set(me.x,.03,me.z);ring.visible=walk||!!me.path;if(eco){R.shadowMap.autoUpdate=false;if(++cnt%4===0)R.shadowMap.needsUpdate=true}R.render(scene,cam);labels()};
+  const frame=now=>{if(!alive)return;requestAnimationFrame(frame);if(!el.isConnected){alive=false;return}if(document.hidden||document.querySelector('#mask')){last=now;return}
+    const raw=(now-last)/1000;last=now;const dt=Math.min(.05,Math.max(0,raw)),mv=motion();
+    step(dt,mv);
+    if(!dirty)return;paintNow();
+    // 跑不順時自動降低解析度與陰影更新頻率
+    acc+=raw;if(++slow===45){const f=acc/45;slow=0;acc=0;if(f>.042&&f<1){if(dpr>1){dpr=Math.max(1,dpr-.35);R.setPixelRatio(dpr);R.setSize(w,h,false);W.halo.uniforms.h.value=h*dpr/(2*Math.tan(cam.fov*PI/360))}else eco=1}}};
+  return{el,P,W,cam,ctl,scene,R,NAV,ROOM,SPOT,SHARED,sync,openRoom,openPerson,meGo,setWalk,goView,home,update,get walk(){return walk},get focus(){return focus},
+    resume(){size();sync();this.tod=VO_EXT.tod();dirty=true;if(!alive){alive=true;last=performance.now();requestAnimationFrame(frame)}if(!this.said){this.said=1;say(LT?'單指平移、兩指縮放與旋轉，點房間或人物看詳情':'拖曳旋轉、點一下後可用滾輪縮放，點房間或人物看詳情',7000)}},
+    pause(){alive=false},
+    /* 檢查用：不等真實時間，直接往前推 sec 秒再畫一格 */
+    advance(sec){for(let t=0;t<sec;t+=1/30)step(1/30,motion());paintNow()}}
+}
