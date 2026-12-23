@@ -7,6 +7,7 @@
    團隊金鑰（KEY）給資訊組用來排程、寫稿；管理金鑰（ADMIN）只存在主管個人設定，才能換金鑰／權杖。 */
 "use strict";
 const FB_VER='v25.0';
+const FB_SV=2; // 小幫手程式版本：改了 fbScript 就加 1
 function fbA(){S.info.fbAuto=Object.assign({url:'',key:'',page:'',ai:false},S.info.fbAuto||{});return S.info.fbAuto}
 function fbAdm(){return(typeof Prefs!=='undefined'&&Prefs.get('_fb_admin'))||{}}
 function fbOn(){const a=fbA();return!!(a.url&&a.key)}
@@ -37,7 +38,7 @@ async function fbQueueSync(quiet){if(!fbAutoOn())return;try{const j=await fbCall
 /* --- 拉回發文結果 --- */
 async function fbPull(force){if(!fbAutoOn()||!(ROLE==='boss'||can('info'))||FBS.busy)return;if(!force&&Date.now()-FBS.pulled<5*60e3)return;
   FBS.busy=true;try{const j=await fbCall('status');FBS.pulled=Date.now();FBS.msg='';fbApply(j)}catch(e){FBS.msg=e.message}finally{FBS.busy=false}}
-function fbApply(j){FBS.done=j.done||{};FBS.err=j.err||{};FBS.queued=j.queued||[];FBS.last=j.last||'';
+function fbApply(j){if(j.sv||j.page!==undefined)FBS.sv=j.sv||1;FBS.done=j.done||{};FBS.err=j.err||{};FBS.queued=j.queued||[];FBS.last=j.last||'';
   let n=0;for(const[id,d]of Object.entries(FBS.done)){const p=S.info.posts.find(x=>x.id===id);if(p&&p.status!=='已發文'){p.status='已發文';if(d.link&&/^https:\/\//.test(d.link))p.link=d.link;n++}}
   if(n&&(can('info')||ROLE==='boss')){log('自動發文完成 '+n+' 則');save()}
   if(R==='info'||R==='home'||n)render()}
@@ -58,8 +59,9 @@ function fbBar(ed){const boss=ROLE==='boss';
   if(!fbOn())return boss?`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow"><b>還沒啟用粉專小幫手。</b>設定後 Alex 會幫忙寫稿和做圖卡、Athena 會先做法規初審，也可以設定到時間自動發到粉專。</span><button class="btn gold sm" onclick="fbAutoSetup()">設定粉專小幫手</button></div>`
     :`<div class="note">粉專小幫手（Alex 寫稿、Athena 初審、自動發文）要由單位主管先完成設定。</div>`;
   if(fbAutoOn())fbPull();if(aiOn())setTimeout(alexAuto,3000);const a=fbA();
+  const upd=boss&&FBS.sv&&FBS.sv<FB_SV?`<div class="note warn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow"><b>粉專小幫手程式有新版本</b>（新增：每 3 小時自動收集時事新聞、每天挑發文靈感）。請更新一次，大約 3 分鐘。</span><button class="btn gold sm" onclick="fbUpdate()">怎麼更新</button></div>`:'';
   const parts=[a.ai?'✅ Alex／Athena AI 已啟用':'⚪ AI 還沒設定金鑰',a.page?`✅ 自動發文已開啟（${esc(a.page)}）`:'⚪ FB 自動發文還沒連接'];
-  return`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">${parts.join('　')}${a.page?`<br><span class="mute">只有「已審核」的貼文會在發文日的時間自動發出（15 分鐘內）。${FBS.queued.length?`目前排了 ${FBS.queued.length} 則。`:''}</span>`:''}${FBS.msg?`<br><span class="warn-t">連線問題：${esc(FBS.msg)}</span>`:''}</span>${a.page&&ed?`<button class="btn sm" onclick="fbQueueSync()">重新排入</button>`:''}${boss?`<button class="btn sm" onclick="fbAutoSetup()">設定</button>`:''}</div>`}
+  return upd+`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">${parts.join('　')}${a.page?`<br><span class="mute">只有「已審核」的貼文會在發文日的時間自動發出（15 分鐘內）。${FBS.queued.length?`目前排了 ${FBS.queued.length} 則。`:''}</span>`:''}${FBS.msg?`<br><span class="warn-t">連線問題：${esc(FBS.msg)}</span>`:''}</span>${a.page&&ed?`<button class="btn sm" onclick="fbQueueSync()">重新排入</button>`:''}${boss?`<button class="btn sm" onclick="fbAutoSetup()">設定</button>`:''}</div>`}
 
 /* --- Apps Script 程式碼 --- */
 function fbScript(key,admin){return`/* 花蓮營運平台「粉專小幫手」
@@ -68,6 +70,7 @@ function fbScript(key,admin){return`/* 花蓮營運平台「粉專小幫手」
 const KEY=${JSON.stringify(key)};
 const ADMIN=${JSON.stringify(admin)};
 const VER='${FB_VER}';
+const SV=${FB_SV};
 const MODEL='claude-opus-5-5';
 const TZ='Asia/Taipei';
 const P=PropertiesService.getScriptProperties();
@@ -88,7 +91,7 @@ function setFb_(tok,name){let pg=null;
 function trig_(){if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='run'))ScriptApp.newTrigger('run').timeBased().everyMinutes(15).create()}
 function all_(){const a=P.getProperties();const r={q:{},d:{},e:{}};Object.keys(a).forEach(k=>{const m=k.match(/^([qde])_(.+)$/);if(m)try{r[m[1]][m[2]]=JSON.parse(a[k])}catch(x){}});return r}
 function status_(){const a=all_();const err={};Object.keys(a.e).forEach(id=>err[id]=a.e[id].msg);
-  return{ok:true,page:P.getProperty('PAGE_NAME')||'',ai:!!P.getProperty('CLAUDE_KEY'),done:a.d,err:err,queued:Object.keys(a.q),last:P.getProperty('LAST')||''}}
+  return{ok:true,sv:SV,page:P.getProperty('PAGE_NAME')||'',ai:!!P.getProperty('CLAUDE_KEY'),done:a.d,err:err,queued:Object.keys(a.q),last:P.getProperty('LAST')||''}}
 function blob_(id){return DriveApp.getFileById(id).getBlob()}
 function publish_(it){const pg=page_();let id;const ids=it.imgs||[];
   if(ids.length===1){const j=api_(pg.id+'/photos',{source:blob_(ids[0]),caption:it.text,access_token:pg.tk},true);id=j.post_id||j.id}
@@ -127,12 +130,36 @@ function claude_(b){const key=P.getProperty('CLAUDE_KEY');if(!key)throw new Erro
     break}
   if(j.stop_reason==='refusal')throw new Error('AI 不處理這則內容，請改寫後再試');
   return{ok:true,text:(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join(''),stop:j.stop_reason}}
+/* ---------- 時事新聞（Google 每 3 小時自動收集，每天早上 Alex 挑出發文靈感） ---------- */
+const NEWS_KW=['保險 理賠','保險','長照','健保','金管會 保險','遺產稅 OR 贈與稅','花蓮','颱風 OR 地震 OR 豪雨','車禍 OR 交通事故','癌症 OR 失智','退休 OR 年金','詐騙 保險'];
+function newsTrig_(){if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='newsRun'))ScriptApp.newTrigger('newsRun').timeBased().everyHours(3).create()}
+function newsFile_(){const id=P.getProperty('NEWS_FILE');if(id)try{return DriveApp.getFileById(id)}catch(e){}
+  const f=folder_().createFile('時事新聞.json','{"items":[],"ideas":[]}','application/json');P.setProperty('NEWS_FILE',f.getId());return f}
+function newsGet_(){try{return JSON.parse(newsFile_().getBlob().getDataAsString())}catch(e){return{items:[],ideas:[]}}}
+function newsRun(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return;try{const db=newsGet_();db.items=db.items||[];const seen={};db.items.forEach(x=>seen[x.t]=1);
+  NEWS_KW.forEach(kw=>{try{const r=UrlFetchApp.fetch('https://news.google.com/rss/search?q='+encodeURIComponent(kw+' when:1d')+'&hl=zh-TW&gl=TW&ceid=TW:zh-Hant',{muteHttpExceptions:true});if(r.getResponseCode()!==200)return;
+    const ch=XmlService.parse(r.getContentText()).getRootElement().getChild('channel');
+    ch.getChildren('item').slice(0,8).forEach(it=>{const src=it.getChildText('source')||'';let t=it.getChildText('title')||'';if(src&&t.slice(-src.length-3)===' - '+src)t=t.slice(0,-src.length-3);if(!t||seen[t])return;seen[t]=1;
+      const at=new Date(it.getChildText('pubDate')||Date.now()).getTime();db.items.push({t:t,src:src,link:it.getChildText('link')||'',at:isNaN(at)?Date.now():at,kw:kw})})}catch(e){}});
+  db.items=db.items.filter(x=>x.at>Date.now()-7*864e5).sort((a,b)=>b.at-a.at).slice(0,300);
+  const day=Utilities.formatDate(new Date(),TZ,'yyyy-MM-dd'),h=+Utilities.formatDate(new Date(),TZ,'H');
+  if(P.getProperty('CLAUDE_KEY')&&db.ideaDay!==day&&(h>=6||!(db.ideas||[]).length)){try{ideas_(db,day);db.ideaDay=day;db.ideaErr=''}catch(e){db.ideaErr=String(e.message||e)}}
+  db.at=now_();newsFile_().setContent(JSON.stringify(db))}finally{lock.releaseLock()}}
+function ideas_(db,day){const L=db.items.filter(x=>x.at>Date.now()-36*3600e3).slice(0,80);if(!L.length)return;
+  const r=claude_({system:'你是公勝保險經紀人公司花蓮業務中心的粉專小編 Alex。從新聞標題挑出適合寫成保險、稅務、傳承、法律知識貼文的時事，當作發文靈感。避開政治爭議、刑案和悲劇細節、特定保險公司的商品。',
+    messages:[{role:'user',content:'以下是最近 36 小時的台灣新聞標題（編號. 標題｜來源）：\\n'+L.map((x,i)=>(i+1)+'. '+x.t+'｜'+x.src).join('\\n')+'\\n\\n挑 3～6 則最適合在地民眾的，給每則一個貼文主題和切入角度。'}],max_tokens:2000,
+    format:{type:'object',properties:{ideas:{type:'array',items:{type:'object',properties:{n:{type:'integer'},title:{type:'string'},angle:{type:'string'},kind:{type:'string',enum:['小知識','專業']}},required:['n','title','angle','kind'],additionalProperties:false}}},required:['ideas'],additionalProperties:false}});
+  const o=JSON.parse(r.text);const old=Utilities.formatDate(new Date(Date.now()-10*864e5),TZ,'yyyy-MM-dd');
+  const nw=(o.ideas||[]).map(i=>{const x=L[(+i.n||0)-1];return x?{id:Utilities.getUuid().slice(0,8),day:day,title:String(i.title).slice(0,30),angle:String(i.angle).slice(0,80),kind:i.kind,news:x.t,src:x.src,link:x.link}:null}).filter(Boolean);
+  db.ideas=nw.concat((db.ideas||[]).filter(i=>i.day>=old)).slice(0,40)}
+function news_(force){newsTrig_();let db=newsGet_();if(force||!db.at){newsRun();db=newsGet_()}return{ok:true,items:(db.items||[]).slice(0,60),ideas:db.ideas||[],at:db.at||'',err:db.ideaErr||''}}
 /* ---------- 網頁入口 ---------- */
 function doGet(e){try{const p=e.parameter;if(p.key!==KEY&&p.key!==ADMIN)return out_({ok:false,error:'key'});
   if(p.action==='ping'||p.action==='status')return out_(status_());
   return out_({ok:false,error:'unknown action'})}catch(err){return out_({ok:false,error:String(err.message||err)})}}
 function doPost(e){let lock=null;try{const b=JSON.parse(e.postData.contents);const adm=b.key===ADMIN;if(b.key!==KEY&&!adm)return out_({ok:false,error:'key'});
   if(b.action==='claude')return out_(claude_(b));
+  if(b.action==='news')return out_(news_(!!b.force));
   if(b.action==='upload'){const f=folder_().createFile(Utilities.newBlob(Utilities.base64Decode(b.b64),b.mime||'image/jpeg',b.name||'image.jpg'));return out_({ok:true,id:f.getId()})}
   if(b.action==='img'){const bl=blob_(String(b.id));return out_({ok:true,mime:bl.getContentType(),b64:Utilities.base64Encode(bl.getBytes())})}
   lock=LockService.getScriptLock();lock.waitLock(30000);
@@ -142,15 +169,25 @@ function doPost(e){let lock=null;try{const b=JSON.parse(e.postData.contents);con
     P.deleteProperty('e_'+b.id);try_(it);return out_(status_())}
   if(!adm)return out_({ok:false,error:'這個動作要由單位主管操作'});
   if(b.action==='setClaude'){const old=P.getProperty('CLAUDE_KEY');P.setProperty('CLAUDE_KEY',String(b.claudeKey||'').trim());
-    try{claude_({messages:[{role:'user',content:'請只回覆：OK'}],max_tokens:300})}catch(err){if(old)P.setProperty('CLAUDE_KEY',old);else P.deleteProperty('CLAUDE_KEY');throw err}return out_(status_())}
+    try{claude_({messages:[{role:'user',content:'請只回覆：OK'}],max_tokens:300})}catch(err){if(old)P.setProperty('CLAUDE_KEY',old);else P.deleteProperty('CLAUDE_KEY');throw err}newsTrig_();return out_(status_())}
   if(b.action==='setFb'){setFb_(String(b.token||'').trim(),String(b.pageName||'').trim());return out_(status_())}
-  if(b.action==='clearFb'){['PAGE_ID','PAGE_TOKEN','PAGE_NAME'].forEach(k=>P.deleteProperty(k));ScriptApp.getProjectTriggers().forEach(t=>ScriptApp.deleteTrigger(t));return out_(status_())}
+  if(b.action==='clearFb'){['PAGE_ID','PAGE_TOKEN','PAGE_NAME'].forEach(k=>P.deleteProperty(k));ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='run')ScriptApp.deleteTrigger(t)});return out_(status_())}
   if(b.action==='clearClaude'){P.deleteProperty('CLAUDE_KEY');return out_(status_())}
   return out_({ok:false,error:'unknown action'})}
   catch(err){return out_({ok:false,error:String(err.message||err)})}finally{if(lock)lock.releaseLock()}}
 `}
 
 /* --- 設定視窗（單位主管） --- */
+function fbUpdate(){if(ROLE!=='boss')return;const a=fbA(),adm=fbAdm();if(!adm.key){toast('這台裝置沒有管理金鑰，請用當初設定小幫手的電腦更新');return}
+  modal(`<h2>更新粉專小幫手程式</h2><p class="mute" style="margin-top:0">網址不會變，金鑰和 FB 設定都會保留。</p><ol class="steps">
+  <li>按「複製新程式碼」。</li>
+  <li>打開 <a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a>，點進「粉專小幫手」專案。</li>
+  <li>把程式碼全部選取刪掉（Ctrl+A，再按 Delete），貼上新的，按💾儲存。</li>
+  <li>右上角「部署」→「管理部署作業」→ 按右邊的✏️鉛筆 →「版本」選<b>「新版本」</b>→ 按「部署」。如果要求授權，跟第一次一樣按允許。</li>
+  <li>回到這裡按「檢查」。</li></ol>
+  <div class="acts"><button class="btn" data-x="c">關閉</button><button class="btn gold" id="fuCopy">複製新程式碼</button><button class="btn p" id="fuChk">檢查</button></div>`,m=>{
+    m.querySelector('[data-x=c]').onclick=closeModal;m.querySelector('#fuCopy').onclick=()=>copy(fbScript(a.key,adm.key));
+    m.querySelector('#fuChk').onclick=async e=>{const btn=e.target;btn.disabled=true;try{const j=await fbCall('status');fbApply(j);if((j.sv||1)>=FB_SV){toast('更新好了！Alex 會開始收集新聞');closeModal();AL.news=null;AL.newsErr='';render()}else toast('還是舊版本：請確認第 4 步有選「新版本」再部署',5000)}catch(err){toast(err.message,6000)}finally{btn.disabled=false}}})}
 function fbRk(){return Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('')}
 function fbAutoSetup(){if(ROLE!=='boss'){toast('請單位主管設定');return}
   const a=fbA();const adm=fbAdm();const conn=fbOn()&&!!adm.key;

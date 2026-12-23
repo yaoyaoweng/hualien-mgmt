@@ -139,14 +139,36 @@ async function alexDraft(id,news,quiet){const p=S.info.posts.find(x=>x.id===id);
     if(quiet)return true;toast('Alex 寫好了，記得看一下再送 Athena 審',3500);postView(id)}
   catch(e){if(quiet)throw e;toast('Alex 寫稿失敗：'+e.message,6000)}finally{delete AL.busy[id];render()}}
 
+/* ---------- 時事靈感：小幫手程式每 3 小時收集新聞，每天早上 Alex 挑出發文靈感 ---------- */
+async function newsLoad(force){if(!aiOn()||AL.newsBusy)return AL.news;if(!force&&AL.news&&Date.now()-AL.newsAt<30*60e3)return AL.news;AL.newsBusy=1;AL.newsErr='';if(force)toast('Alex 正在收集新聞…約 30 秒',30000);
+  try{AL.news=await fbCall('news',{force:!!force});AL.newsAt=Date.now();if(force)toast('時事靈感已更新')}catch(e){AL.newsErr=e.message;AL.newsAt=Date.now()}finally{AL.newsBusy=0;if(R==='info')render()}return AL.news}
+function ideaUsed(id){return S.info.posts.some(p=>p.idea===id)}
+function ideaFree(kind){return((AL.news&&AL.news.ideas)||[]).filter(i=>!ideaUsed(i.id)&&(!kind||i.kind===kind))}
+function ideaApply(p,i){p.topic=i.title;p.brief=`時事：${i.news}（${i.src}，${i.link}）\n切入角度：${i.angle}`;p.idea=i.id}
+function hUrl(u){return/^https:\/\//.test(u||'')?u:'#'}
+function newsPanel(ed){if(!aiOn()||!(ed||ROLE==='boss'))return'';if(!AL.news&&!AL.newsBusy&&!AL.newsErr)setTimeout(newsLoad,500);const n=AL.news;
+  if(!n)return`<div class="note mute">📰 ${AL.newsErr?'時事靈感讀不到：'+esc(AL.newsErr)+(/unknown action/.test(AL.newsErr)?'（請單位主管先更新小幫手程式）':''):'正在讀取 Alex 收集的時事…'}</div>`;
+  const ideas=ideaFree().slice(0,6);
+  return`<details class="duty"><summary><b>📰 Alex 的時事靈感</b>　<span class="mute">${ideas.length} 個可用・最近新聞 ${(n.items||[]).length} 則・${esc(n.at||'')} 更新</span></summary>
+  ${n.err?`<p class="mute">今天挑靈感時出錯：${esc(n.err)}</p>`:''}
+  ${ideas.map(i=>`<div class="note" style="margin:8px 0;display:block"><b>${esc(i.title)}</b> <span class="tag">${esc(i.kind)}</span><br><span class="mute">${esc(i.angle)}</span><br>新聞：<a href="${esc(hUrl(i.link))}" target="_blank" rel="noopener">${esc(i.news)}</a> <span class="mute">${esc(i.src)}</span>${ed?`<div class="bar" style="margin:6px 0 0"><button class="btn sm gold" onclick="ideaUse('${esc(i.id)}')">用這則寫一篇</button></div>`:''}</div>`).join('')||'<p class="mute">目前的靈感都用過了，下次收集新聞後會再補上。</p>'}
+  <details><summary class="mute">最近收集的新聞標題</summary><ul style="margin:6px 0;padding-left:20px">${(n.items||[]).slice(0,30).map(x=>`<li><a href="${esc(hUrl(x.link))}" target="_blank" rel="noopener">${esc(x.t)}</a> <span class="mute">${esc(x.src)}</span></li>`).join('')}</ul></details>
+  ${ROLE==='boss'?`<div class="bar"><button class="btn sm" onclick="newsLoad(true)">立即收集新聞</button></div>`:''}</details>`}
+async function ideaUse(id){const i=ideaFree().find(x=>x.id===id);if(!i)return;const t=today();
+  let p=S.info.posts.filter(x=>x.date>=t&&x.status==='規劃'&&!x.text&&!x.idea&&pKind(x)===(i.kind==='專業'?'專業':'小知識')).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  if(!p){let d=addDays(t,1);for(let k=0;k<14&&!([1,3,5].includes(new Date(d+'T00:00:00').getDay())&&!S.info.posts.some(x=>x.date===d));k++)d=addDays(d,1);
+    p={id:uid(),date:d,kind:i.kind==='專業'?'專業':'小知識',pro:i.kind==='專業'?'保險':undefined,status:'規劃',text:'',link:'',time:'09:00'};S.info.posts.push(p)}
+  ideaApply(p,i);save();toast(`排在 ${fmtD(p.date)}，Alex 開始寫`,3000);await alexDraft(p.id,false)}
+
 /* ---------- 自動寫稿：打開系統時，Alex 自動排好本月／下月，寫好未來 7 天的貼文並送 Athena 審 ---------- */
 const AUTO_DAYS=7;
 function alexAutoTodo(){const t=today(),end=addDays(t,AUTO_DAYS);return S.info.posts.filter(p=>p.date>=t&&p.date<=end&&p.status==='規劃'&&!p.text&&!AL.busy[p.id]&&(!p.autoTry||Date.now()-Date.parse(p.autoTry)>6*3600e3)&&(['小知識','專業','節日'].includes(pKind(p))||pKind(p)==='活動'&&(p.brief||(p.imgs||[]).some(x=>x.src==='photo')))).sort((a,b)=>a.date.localeCompare(b.date))}
 async function alexAuto(){if(AL.auto||!aiOn()||!(ROLE==='boss'||can('info'))||S.info.autoAlex===false)return;if(Date.now()-(+localStorage.getItem('hl_alexAuto')||0)<20*60e3)return;
   AL.auto=1;localStorage.setItem('hl_alexAuto',Date.now());let n=0,y=0,r=0;
   try{const t=today();[ym(),addDays(t,AUTO_DAYS).slice(0,7)].filter((m,i,a)=>a.indexOf(m)===i&&!S.info.posts.some(p=>p.date.startsWith(m))).forEach(m=>genPosts(m,true));
-    for(const p of alexAutoTodo().slice(0,4)){p.autoTry=new Date().toISOString();save();
-      try{await alexDraft(p.id,pKind(p)==='小知識',true);const lv=await athenaCheck(p.id,true);n++;if(lv==='yellow')y++;if(lv==='red')r++}catch(e){console.warn('Alex 自動寫稿失敗',p.date,e)}}
+    await newsLoad();for(const p of alexAutoTodo().slice(0,4)){p.autoTry=new Date().toISOString();const k=pKind(p);let web=false;
+      if(['小知識','專業'].includes(k)&&!p.topic&&!p.idea){const i=ideaFree(k)[0];if(i)ideaApply(p,i);else web=k==='小知識'}save();
+      try{await alexDraft(p.id,web,true);const lv=await athenaCheck(p.id,true);n++;if(lv==='yellow')y++;if(lv==='red')r++}catch(e){console.warn('Alex 自動寫稿失敗',p.date,e)}}
     if(n)toast(`Alex 自動寫好 ${n} 則貼文${y?`，${y} 則等你審`:''}${r?`，${r} 則要修改`:''}`,6000)}
   finally{AL.auto=0;render()}}
 
@@ -242,7 +264,7 @@ function cardEdit(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if(!f
 function postsView(ed){const m=TAB.infoM||ym();const t=today();const list=S.info.posts.filter(p=>p.date.startsWith(m)).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'').localeCompare(b.time||''));
   const cnt=s=>list.filter(p=>p.status===s).length;const boss=ROLE==='boss';
   let h=`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">Facebook 粉專：${S.info.fbUrl?`<a href="${esc(S.info.fbUrl)}" target="_blank" rel="noopener">${esc(S.info.fbUrl.replace(/^https?:\/\/(www\.)?/,''))}</a>`:'<b>還沒設定粉專網址</b>'}<br><span class="mute">流程：${S.info.autoAlex===false?'Alex 寫稿（自動寫稿已暫停）':'Alex 自動寫好未來 7 天的貼文'} → Athena 初審（🟢 直接通過、🟡 送主管審、🔴 退回修改）→ 發文。每週一三五發文，每週一則專業文，節日另發祝福。</span></span>${ed?`<button class="btn sm" onclick="fbSet()">設定粉專網址</button><button class="btn sm" onclick="voiceEdit()">文風範例</button>${ROLE==='boss'?`<button class="btn sm" onclick="S.info.autoAlex=S.info.autoAlex===false;save();render()">${S.info.autoAlex===false?'開啟自動寫稿':'暫停自動寫稿'}</button>`:''}`:''}</div>`;
-  h+=fbBar(ed);
+  h+=fbBar(ed);h+=newsPanel(ed);
   h+=`<div class="bar"><button class="btn sm" onclick="TAB.infoM=shiftM('${m}',-1);render()">${I('left',16)}</button><input type="month" value="${m}" onchange="TAB.infoM=this.value;render()"><button class="btn sm" onclick="TAB.infoM=shiftM('${m}',1);render()">${I('right',16)}</button>${ed?`<button class="btn gold" onclick="genPosts('${m}')">產生本月排程（含節日）</button><button class="btn" onclick="editPost()">${I('plus',15)}單篇</button><button class="btn" onclick="editPost(null,'活動')">${I('plus',15)}活動貼文</button><button class="btn" onclick="editPost(null,'轉發')">${I('plus',15)}轉發公勝愛分享</button>`:''}<span class="sp"></span><span class="mute">待寫 ${cnt('規劃')}・草稿 ${cnt('草稿')}・待主管審 ${cnt('待主管審')}・已審核 ${cnt('已審核')}・已發 ${cnt('已發文')}</span></div>`;
   h+=table(['日期','類型','主題／內容','狀態',''],list.map(p=>{const k=pKind(p);const late=p.date<t&&!['已發文','取消'].includes(p.status);const busy=AL.busy[p.id];
     const th=(p.imgs||[]).slice(0,3).map(x=>`<img src="${esc(x.th)}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:6px;margin:4px 4px 0 0">`).join('');
