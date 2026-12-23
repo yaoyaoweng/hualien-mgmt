@@ -38,7 +38,7 @@ function slotOfGroup(g){return g||'athena'}
 async function importPersonaPack(p){
   if(p.app!=='hl-mgmt'||p.type!=='personas')throw new Error('這不是幕僚人物包');
   let n=0;for(const s of PEOPLE){const d=p.personas&&p.personas[s];const pic=p.portraits&&p.portraits[s];if(!d&&!pic)continue;
-    const val=d?{...d}:{...(Prefs.get(s)||{})}; // 只有肖像（肖像更新包）：保留原本的名字與設定
+    const val=d?{...(s===SELF?Prefs.get(s)||{}:{}),...d}: /* 自己的職稱與介紹不被人物包蓋掉 */{...(Prefs.get(s)||{})}; // 只有肖像（肖像更新包）：保留原本的名字與設定
     if(pic){await Portraits.put(s,new Blob([unb64(pic)],{type:'image/jpeg'}));val.portrait='own'}
     await Prefs.put(s,val);n++}
   if(p.poses)n=Math.max(n,await Poses.putAll(p.poses)); // 虛擬辦公室的人物動作圖（只存本人的私人空間）

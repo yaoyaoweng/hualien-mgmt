@@ -18,17 +18,20 @@ const Full={data:{},_at:null,KINDS:['group','solo'],
   drop(s){const o=this.data[s];if(o)for(const k in o)URL.revokeObjectURL(o[k].url);delete this.data[s]},
   at:s=>((Prefs.get('_full')||{}).slots||{})[s],
   async putAll(full){const at=Date.now(),done=[];
-    for(const{slot:s}of SLOTS){const d=full[s];if(!d)continue;this.check(d);if(CLOUD&&ME)await Cloud.upload('portraits',this.path(s),new Blob([JSON.stringify(d)],{type:'application/json'}));await IDB.set(this.key(s),{at,d});this.set(s,d);done.push(s)}
+    for(const s of PEOPLE){const d=full[s];if(!d)continue;this.check(d);if(CLOUD&&ME)await Cloud.upload('portraits',this.path(s),new Blob([JSON.stringify(d)],{type:'application/json'}));await IDB.set(this.key(s),{at,d});this.set(s,d);done.push(s)}
     if(done.length)await Prefs.put('_full',{slots:{...((Prefs.get('_full')||{}).slots||{}),...Object.fromEntries(done.map(s=>[s,at]))}});return done.length},
   async raw(s){const at=this.at(s);if(!at)return null;let c=null;try{c=await IDB.get(this.key(s))}catch(e){}if(c&&c.at===at)return c.d;
     if(CLOUD&&ME){const d=JSON.parse(await(await Cloud.download('portraits',this.path(s))).text());this.check(d);try{await IDB.set(this.key(s),{at,d})}catch(e){}return d}return c?c.d:null},
   async clear(s){const p=Prefs.get('_full');this.drop(s);try{await IDB.del(this.key(s))}catch(e){}
     if(p&&p.slots&&p.slots[s]){const o={...p.slots};delete o[s];await Prefs.put('_full',{slots:o});if(CLOUD&&ME){try{await Cloud.remove('portraits',[this.path(s)])}catch(e){}}}},
   /* 進這一頁才載入；還沒有高清圖時，先用虛擬辦公室的站姿圖 */
-  async load(){const id=ME?ME.id:'local';if(this._at===id)return false;this._at=id;const sig=()=>SLOTS.map(({slot:s})=>this.data[s]?2:Poses.data[s]?1:0).join(''),was=sig();
-    await Promise.all(SLOTS.map(async({slot:s})=>{if(this.data[s])return;try{const d=await this.raw(s);if(d&&!this.data[s])this.set(s,d)}catch(e){console.warn('全身圖載入失敗',s,e);this._at=null}}));
-    if(SLOTS.some(({slot:s})=>!this.data[s]))await Poses.loadAll();return was!==sig()}}; // 有新圖才重畫，載入失敗不會一直重試
+  async load(){const id=ME?ME.id:'local';if(this._at===id)return false;this._at=id;const sig=()=>PEOPLE.map(s=>this.data[s]?2:Poses.data[s]?1:0).join(''),was=sig();
+    await Promise.all(PEOPLE.map(async s=>{if(this.data[s])return;try{const d=await this.raw(s);if(d&&!this.data[s])this.set(s,d)}catch(e){console.warn('全身圖載入失敗',s,e);this._at=null}}));
+    if(PEOPLE.some(s=>!this.data[s]))await Poses.loadAll();return was!==sig()}}; // 有新圖才重畫，載入失敗不會一直重試
 const crewPic=(s,k)=>Full.data[s]?Full.data[s][k]:Poses.data[s]?Poses.data[s].stand:null;
+/* 使用者自己：放在旁邊獨立一格與第一張介紹卡，不合成進幕僚的團體照（幕僚是虛擬人物，本人是真人照片） */
+const crewMe=()=>{const p=Prefs.get(SELF)||{};return{name:(CLOUD?ME.display_name:ROLE==='boss'?S.team.bossName:'')||'我',title:p.title||(CLOUD&&ME.title)||(ROLE==='boss'?'單位主管':GROUPS[ROLE]?GUI[ROLE].short+'負責人':'團隊成員'),belief:p.belief||'',skills:p.skills||''}};
+function crewEdit(){const m=crewMe();form('編輯我的介紹',[{k:'title',label:'職稱'},{k:'belief',label:'一句話',ph:'例如：陪每個人走穩每一步'},{k:'skills',label:'專長'}],m,o=>{Prefs.put(SELF,{...(Prefs.get(SELF)||{}),title:o.title,belief:o.belief,skills:o.skills}).then(()=>{toast('已儲存');render()}).catch(e=>toast('儲存失敗：'+e.message))})}
 const crewDept=s=>s==='athena'?'秘書長':GUI[s].short;
 
 function vCrew(){const ps=CREW_POS.filter(p=>crewPic(p.slot,'group')),pc=v=>(v*100).toFixed(3)+'%',AR=VO_W/VO_H;
@@ -42,11 +45,17 @@ function vCrew(){const ps=CREW_POS.filter(p=>crewPic(p.slot,'group')),pc=v=>(v*1
       <div class="cw-t"><small>${esc(crewDept(s))}</small><h3>${esc(p.name)}</h3>${p.title?`<div class="mute">${esc(p.title)}</div>`:''}${p.belief?`<blockquote>${esc(p.belief)}</blockquote>`:''}
       <dl>${dl.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}${w?`<div><dt>目前</dt><dd>${esc(w.tag+'：'+w.text)}</dd></div>`:''}</dl>
       <div class="cw-b"><button class="btn sm" onclick="voOpen('${r.id}')">${I('building',14)}${esc(r.name)}</button></div></div></article>`};
+  const me=crewMe(),mq=crewPic(SELF,'group'),ms=crewPic(SELF,'solo');
+  const hero=mq?`<div class="cw-me"><div class="cw-mf"><img src="${mq.url}" width="${mq.w}" height="${mq.h}" alt="${esc(me.name)} 全身照"></div><button class="cw-mc" onclick="crewTo('${SELF}')"><b>${esc(me.name)}</b><small>${esc(me.title)}</small></button></div>`:'';
+  const mine=ms?`<article class="cw-c cw-lead" id="cw-${SELF}" style="--ac:#A98C5B;--al:#EADFE4"><div class="cw-f"><img src="${ms.url}" width="${ms.w}" height="${ms.h}" alt="${esc(me.name)} 全身照"></div>
+      <div class="cw-t"><small>${esc(me.title)}</small><h3>${esc(me.name)}</h3>${me.belief?`<blockquote>${esc(me.belief)}</blockquote>`:''}
+      <dl>${me.skills?`<div><dt>專長</dt><dd>${esc(me.skills)}</dd></div>`:''}<div><dt>目前</dt><dd>${voSummary(VO_ROOM['my-office']).map(esc).join('，')}</dd></div></dl>
+      <div class="cw-b"><button class="btn sm" onclick="voOpen('my-office')">${I('building',14)}我的辦公室</button> <button class="btn sm" onclick="crewEdit()">${I('pen',14)}編輯介紹</button></div></div></article>`:'';
   return`<div class="cw"><div class="cw-top"><div><div class="en-k">Meet the Team</div><h2 class="vo-h">幕僚團隊</h2></div><span class="sp"></span>${ps.length===6?`<button class="btn" onclick="crewSave()">下載團體照</button>`:''}<button class="btn" onclick="go('ai')">${I('pen',14)}編輯幕僚</button></div>
-  ${ps.length?`<div class="cw-photo"><div class="cw-stage"><div class="cw-pic" style="aspect-ratio:${VO_W}/${VO_H}"><img class="cw-bg" src="${CREW_BG}" width="${VO_W}" height="${VO_H}" alt="六位幕僚在接待大廳的團體照">${ps.map(shade).join('')}${ps.map(fig).join('')}</div>
+  <div class="cw-hero${hero?' has-me':''}">${hero}${ps.length?`<div class="cw-photo"><div class="cw-stage"><div class="cw-pic" style="aspect-ratio:${VO_W}/${VO_H}"><img class="cw-bg" src="${CREW_BG}" width="${VO_W}" height="${VO_H}" alt="六位幕僚在接待大廳的團體照">${ps.map(shade).join('')}${ps.map(fig).join('')}</div>
     <div class="cw-cap">${ps.map(p=>`<button data-slot="${p.slot}" style="left:${pc(p.x)}" onclick="crewTo('${p.slot}')" tabindex="-1"><b>${esc(pName(p.slot))}</b><small>${esc(crewDept(p.slot))}</small></button>`).join('')}</div></div></div>`
-  :`<div class="card cw-none">${wait?'<p class="mute">團體照載入中…</p>':`<p>還沒有幕僚的全身照。匯入人物包後，這裡會出現團體照。</p><button class="btn p" onclick="importPersonaFile()">匯入人物包</button>`}</div>`}
-  <div class="cw-g">${SLOTS.map(card).join('')}</div></div>`}
+  :`<div class="card cw-none">${wait?'<p class="mute">團體照載入中…</p>':`<p>還沒有幕僚的全身照。匯入人物包後，這裡會出現團體照。</p><button class="btn p" onclick="importPersonaFile()">匯入人物包</button>`}</div>`}</div>
+  <div class="cw-g">${mine}${SLOTS.map(card).join('')}</div></div>`}
 function crewMount(){Full.load().then(ch=>{if(ch&&R==='crew')render()})}
 function crewTo(s){const e=$('#cw-'+s);if(!e)return;e.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'});e.classList.remove('hit');void e.offsetWidth;e.classList.add('hit')}
 /* 把團體照合成一張圖下載（在瀏覽器裡完成，不上傳） */
