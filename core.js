@@ -1,6 +1,6 @@
 /* 花蓮業務中心 AI 營運管理系統 — 共用核心（工具、資料、檔案產生） */
 "use strict";
-const VER='2.26.0', KEY='hl_mgmt_v1';
+const VER='2.27.0', KEY='hl_mgmt_v1';
 
 /* ---------- 小工具 ---------- */
 const $=s=>document.querySelector(s);

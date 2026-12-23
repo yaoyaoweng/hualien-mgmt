@@ -46,6 +46,8 @@ const VO_ROOMS=[
     acts:[['三強三傑榮耀榜','biz','biz','honor']],
     plan:['MDRT 榮譽','活動照片牆']},
 ];
+/* 房間的主人：幕僚房間是該幕僚，「我的辦公室」是使用者自己 */
+const voPid=r=>r.slot||(r.id==='my-office'?SELF:null);
 const VO_ROOM=Object.fromEntries(VO_ROOMS.map(r=>[r.id,r]));
 
 /* ---------- 擴充層（時段已接；天氣、節慶、音樂回傳 null 就不顯示） ---------- */
@@ -124,7 +126,7 @@ function voGo(route,tk,tv){closeModal();if(tk)TAB[tk]=tv;go(route)}
 function voToggle(){const to=R==='office'?'dash':'office';setPref({mode:to==='office'?'office':'work'});go(to)}
 function voWho(){return CLOUD?(ME.display_name||ME.email||''):ROLE==='boss'?(S.team.bossName||''):''}
 function voHead(r,size){if(r.slot)return avatar(r.slot,size);
-  if(r.id==='my-office'){const n=(voWho()||'我').trim().slice(0,1).toUpperCase();return`<span class="av mono" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.42)}px;background:${r.accent}">${esc(n)}</span>`}
+  if(r.id==='my-office'){const pic=selfPic('av',`width:${size}px;height:${size}px`);if(pic)return pic;const n=(voWho()||'我').trim().slice(0,1).toUpperCase();return`<span class="av mono" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.42)}px;background:${r.accent}">${esc(n)}</span>`}
   return`<span class="av mono vo-ic" style="width:${size}px;height:${size}px;background:${r.accent}">${I(VO_ICON[r.id]||'home',Math.round(size*.5))}</span>`}
 const VO_ICON={meeting:'users',lounge:'gift',reception:'bell','hall-of-fame':'chart'};
 function voTitle(r){return r.slot?pName(r.slot):r.id==='my-office'&&voWho()?voWho().replace(/([\x21-\x7e])$/,'$1 ')+'的辦公室':r.name}
@@ -134,7 +136,7 @@ function voSub(r){return r.slot||r.id==='my-office'?r.name:r.en}
 function voOpen(id){const r=VO_ROOM[id];if(!r)return;const st=r.slot?voStatus(r.slot):null;const{ok,hid}=voActs(r);
   const note=id==='my-office'?((Prefs.get('myoffice')||{}).note||''):null;
   modal(`<div class="vo-rm" style="--ac:${r.accent}">
-    <div class="vo-rm-img"><img src="${r.interior}" srcset="${r.thumb} 640w, ${r.interior} 1672w" sizes="(max-width:820px) 100vw, 760px" width="${VO_W}" height="${VO_H}" alt="${esc(r.name)}">${voInside(r.slot)}<span class="vo-rm-en">${esc(r.en)}</span></div>
+    <div class="vo-rm-img"><img src="${r.interior}" srcset="${r.thumb} 640w, ${r.interior} 1672w" sizes="(max-width:820px) 100vw, 760px" width="${VO_W}" height="${VO_H}" alt="${esc(r.name)}">${voInside(voPid(r))}<span class="vo-rm-en">${esc(r.en)}</span></div>
     <div class="vo-rm-h">${voHead(r,52)}<div class="grow"><div class="vo-rm-t">${esc(voTitle(r))}</div><div class="mute">${esc(r.slot?(r.slot==='athena'?'秘書長・':GUI[r.slot].short+'・')+r.name:r.name)}</div></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}</div>
     <div class="vo-rm-s">${voSummary(r).map(s=>`<div>${esc(s)}</div>`).join('')}</div>
     ${r.slot&&voWork(r.slot).list.length?`<div class="vo-rm-k">正在進行</div><div class="vo-wk">${voWork(r.slot).list.slice(0,6).map(i=>`<div><b class="k-${i.kind}">${esc(i.tag)}</b>${esc(i.text)}</div>`).join('')}</div>`:''}

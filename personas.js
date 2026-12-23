@@ -10,6 +10,8 @@ const SLOTS=[
   {slot:'fin',   group:'fin',dept:'總務財務組', route:'fin',  color:'#81728D', light:'#E5DCE9'},
 ];
 const SLOT=Object.fromEntries(SLOTS.map(s=>[s.slot,s]));
+/* 使用者自己：只有形象照與動作圖，不是幕僚，沒有組別、任務或權限。存法與幕僚相同（只有本人能讀） */
+const SELF='self',PEOPLE=[...SLOTS.map(s=>s.slot),SELF];
 /* 系統預設（通用）角色：沒有真人肖像，以組別色與字首呈現；每位使用者可自行改成自己的助理 */
 const GENERIC={
   athena:{name:'營運秘書',title:'中央營運管理',gender:'',nationality:'',personality:'沉穩、有條理',tone:'先講結論，簡潔專業',address:'您',skills:'營運管理、跨組協調',belief:''},
@@ -27,20 +29,22 @@ function avatar(slot,size=40,cls=''){
   if(u)return`<img class="av ${cls}" src="${u}" alt="${esc(p.name)}" style="width:${size}px;height:${size}px">`;
   const ch=(p.name||'?').trim().slice(0,1).toUpperCase();
   return`<span class="av mono ${cls}" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.42)}px;background:${c}">${esc(ch)}</span>`}
+/* 自己的頭像：有形象照就用照片，沒有就維持原本的字首圓圈 */
+function selfPic(cls,style=''){const u=Portraits.urls[SELF];return u?`<img class="${cls}" src="${u}" alt="" style="object-fit:cover;${style}">`:''}
 function shade(hex,p){const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(v+(p/100)*255)));return'#'+[f(r),f(g),f(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function slotOfGroup(g){return g||'athena'}
 
-/* 匯入人物包（.json）：{app:'hl-mgmt',type:'personas',personas:{slot:{...}},portraits:{slot:'base64'},poses:{slot:{stand:{...}}}}，三個部分都可以只給一部分 */
+/* 匯入人物包（.json）：{app:'hl-mgmt',type:'personas',personas:{slot:{...}},portraits:{slot:'base64'},poses:{slot:{stand:{...}}}}，三個部分都可以只給一部分；slot 用 self 代表使用者自己 */
 async function importPersonaPack(p){
   if(p.app!=='hl-mgmt'||p.type!=='personas')throw new Error('這不是幕僚人物包');
-  let n=0;for(const s of SLOTS.map(x=>x.slot)){const d=p.personas&&p.personas[s];const pic=p.portraits&&p.portraits[s];if(!d&&!pic)continue;
+  let n=0;for(const s of PEOPLE){const d=p.personas&&p.personas[s];const pic=p.portraits&&p.portraits[s];if(!d&&!pic)continue;
     const val=d?{...d}:{...(Prefs.get(s)||{})}; // 只有肖像（肖像更新包）：保留原本的名字與設定
     if(pic){await Portraits.put(s,new Blob([unb64(pic)],{type:'image/jpeg'}));val.portrait='own'}
     await Prefs.put(s,val);n++}
   if(p.poses)n=Math.max(n,await Poses.putAll(p.poses)); // 虛擬辦公室的人物動作圖（只存本人的私人空間）
   return n}
 async function exportPersonaPack(){const out={app:'hl-mgmt',type:'personas',ver:VER,at:new Date().toISOString(),personas:{},portraits:{},poses:{}};
-  for(const s of SLOTS.map(x=>x.slot)){const d=Prefs.get(s);if(d)out.personas[s]=d;let b=null;try{b=await IDB.get(Portraits.key(s))}catch(e){}if(b)out.portraits[s]=b64(new Uint8Array(await b.arrayBuffer()));try{const q=await Poses.raw(s);if(q)out.poses[s]=q}catch(e){}}
+  for(const s of PEOPLE){const d=Prefs.get(s);if(d)out.personas[s]=d;let b=null;try{b=await IDB.get(Portraits.key(s))}catch(e){}if(b)out.portraits[s]=b64(new Uint8Array(await b.arrayBuffer()));try{const q=await Poses.raw(s);if(q)out.poses[s]=q}catch(e){}}
   dl('我的幕僚_人物包.json',JSON.stringify(out),'application/json')}
 /* 上傳肖像：裁成正方形 640px、轉 JPG，避免手機大圖 */
 async function normalizePortrait(file){

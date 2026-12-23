@@ -12,6 +12,7 @@ export const LOOK={
   biz:{suit:'#6a2331',pants:'#3f4046',shirt:'#f7f4ee',hair:'#3a271c',style:'swept',skin:'#e2b492',shoe:'#5a3524',beard:1},
   info:{suit:'#26304e',shirt:'#f7f7f5',hair:'#19181c',style:'fringe',skin:'#f3cfb4',shoe:'#1f1f22'},
   fin:{f:1,suit:'#78627b',shirt:'#efe3cf',hair:'#6c4631',style:'bun',skin:'#f2cdb0',shoe:'#6a5160',lip:'#b75d5b',glass:1},
+  me3:{f:1,suit:'#b8a0ad',shirt:'#fbf8f1',hair:'#1d1819',style:'long',skin:'#f6d5bd',shoe:'#dcb79c',lip:'#c4605f'},
   me2:{f:1,suit:'#c7a878',pants:'#4b4a4e',shirt:'#fbf8f1',hair:'#33231c',style:'wave',skin:'#f3cfb3',shoe:'#5a4030',lip:'#bd6258'},
   me:{suit:'#c7a878',pants:'#4b4a4e',shirt:'#fbf8f1',hair:'#2f2622',style:'swept',skin:'#efc9ab',shoe:'#5a4030'},
 };
