@@ -29,7 +29,7 @@ function propFacts(){const t=today(),m=ym(),nm=shiftM(m,1),pm=shiftM(m,-1);const
   for(const g of ['edu','org'])L[g].push(...evs(g));
   const hb=x=>(S.biz.months||{})[x]?.st||'未填';L.biz=[`榮耀榜：上月${hb(pm)}、本月${hb(m)}`,...evs('biz')];
   const po=S.info.posts||[];const s=typeof mobSum==='function'?mobSum(m):null;
-  L.info=[`本月粉專貼文 ${po.filter(p=>p.date.startsWith(m)).length} 則，已發 ${po.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length} 則`,s&&s.p!=null?`本月行動投保率 ${s.p}%${S.info.mobile.target?`，目標 ${S.info.mobile.target}%`:''}`:'本月行動投保率還沒填',S.info.banned.length?`禁用詞清單 ${S.info.banned.length} 個`:'禁用詞清單是空的'];
+  L.info=[`本月粉專貼文 ${po.filter(p=>p.date.startsWith(m)).length} 則，已發 ${po.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length} 則`,s&&s.p!=null?`本月行動投保率 ${s.p}%${S.info.mobile.target?`，目標 ${S.info.mobile.target}%`:''}`:'本月行動投保率還沒填'];
   const up=ev.filter(e=>e.fee>0&&e.date&&e.date<t).reduce((n,e)=>n+(e.regs||[]).filter(r=>!r.paid).length,0);
   const bd=(S.fin.bdays||[]).filter(b=>+(b.m||String(b.md||'').split(/[-/]/)[0])===+nm.slice(5)).length;
   L.fin=[`已辦完活動還沒繳報名費：${up} 人`,`已送出還沒撥款的請款單：${(S.org.claims||[]).filter(c=>c.st==='已送出').length} 張`,`下個月壽星 ${bd} 位`,...evs('fin')];
@@ -48,7 +48,6 @@ function propRules(){const t=today(),m=ym(),nm=shiftM(m,1),d=+t.slice(8),R=[];co
   const hi=orgRecs('hire',m).length+orgRecs('hire',shiftM(m,-1)).length,ro=orgRecs('rookie',m).length;
   if(hi&&!ro)add('rookie:'+m,'org','邀請新報聘同仁參加新秀財補',`近兩個月新報聘 ${hi} 人，本月還沒有新秀財補的參與紀錄。`,'逐一確認參加意願，並把名單登記到每月追蹤。',7);
   if(!(S.event.events||[]).some(e=>e.g==='biz'&&e.date>=t&&e.date<=addDays(t,45)))add('bizev','biz','規劃下一場業務推動活動','未來 45 天沒有業務推動組主辦的活動。','提出兩個主題、日期和預算，請主管選一個。',10);
-  if(!S.info.banned.length)add('banned','info','建立禁用詞清單','禁用詞清單是空的，貼文送出前沒有自己的詞可以比對。','整理公司規定不能用的詞，貼到「禁用詞檢查」。',7);
   const s=typeof mobSum==='function'?mobSum(m):null,tg=+S.info.mobile.target;
   if(s&&s.p!=null&&tg&&+s.p<tg)add('mob:'+m,'info','辦一次行動投保教學',`本月行動投保率 ${s.p}%，低於目標 ${tg}%。`,'找投保率較低的單位，安排 15 分鐘操作示範。',10);
   const ov=(S.org.claims||[]).filter(c=>c.st==='已送出'&&c.date&&c.date<addDays(t,-14)).length;

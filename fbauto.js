@@ -28,7 +28,7 @@ async function fbCall(action,body,q,admin){const a=fbA();if(!fbOn())throw new Er
 /* --- 哪些貼文要排入 --- */
 function fbTime(p){return/^\d{2}:\d{2}$/.test(p.time||'')?p.time:'09:00'}
 function fbImgs(p){return(p.imgs||[]).map(x=>x.id).filter(Boolean)}
-function fbBlock(p){if(!p.text||!p.text.trim())return'沒有貼文內容';const hits=S.info.banned.filter(w=>w&&p.text.includes(w));if(hits.length)return'含禁用詞：'+hits.join('、');
+function fbBlock(p){if(!p.text||!p.text.trim())return'沒有貼文內容';
   if(p.review&&p.review.level==='red')return'Athena 判定違規';if(new Blob([p.text]).size>8000)return'內容太長（請少於約 2,500 字）';return''}
 function fbQueueItems(){const from=addDays(today(),-2);return S.info.posts.filter(p=>p.status==='已審核'&&p.date>=from&&!fbBlock(p)).map(p=>({id:p.id,date:p.date,time:fbTime(p),text:p.text,imgs:fbImgs(p),link:p.kind==='轉發'&&/^https:\/\//.test(p.shareUrl||'')?p.shareUrl:''}))}
 let fbT=null;

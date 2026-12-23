@@ -28,7 +28,7 @@ const VO_ROOMS=[
     acts:[['三強三傑榮耀榜','biz','biz','honor'],['活動與文件','biz','biz','events'],['請款單','biz','biz','claims'],['抽獎','biz','biz','lottery']],
     plan:['MDRT 追蹤']},
   {id:'alex',name:'資訊設計工作室',en:'Creative Studio',slot:'info',accent:'#344A65',x:17.943,y:57.386,lx:18,ly:49.6,interior:'office/v2/rooms/alex.webp',thumb:'office/v2/rooms/alex-640.webp',
-    acts:[['FB 粉專發文','info','info','posts'],['行動投保率','info','info','mobile'],['媒體查核表','info','info','maudit'],['禁用詞檢查','info','info','check']],
+    acts:[['FB 粉專發文','info','info','posts'],['行動投保率','info','info','mobile'],['媒體查核表','info','info','maudit']],
     plan:[]},
   {id:'elena',name:'總務財務室',en:'Finance & Admin',slot:'fin',accent:'#81728D',x:86.124,y:63.231,lx:83.6,ly:57.9,interior:'office/v2/rooms/elena.webp',thumb:'office/v2/rooms/elena-640.webp',
     acts:[['公基金','fin','finSec','公基金'],['營運基金','fin','finSec','營運基金'],['教育訓練費用','fin','finSec','教育訓練費用'],['活動收支','fin','finSec','events'],['同仁生日','fin','finSec','bday'],['會議記錄','fin','finSec','minutes']],

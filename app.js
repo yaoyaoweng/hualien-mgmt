@@ -551,17 +551,11 @@ function finPrint(){const f=FUNDS.includes(TAB.fund)?TAB.fund:'公基金',y=TAB.
 
 /* ========== 資訊推動組 ========== */
 function vInfo(){
-  const ed=can('info');let h=personaHead('info')+lockNote('info')+tabs('info',[['posts','FB 粉專發文'],['mobile','行動投保率'],['maudit','媒體查核表'],['check','禁用詞檢查']],'posts');const tab=TAB.info||'posts';
+  const ed=can('info');let h=personaHead('info')+lockNote('info')+tabs('info',[['posts','FB 粉專發文'],['mobile','行動投保率'],['maudit','媒體查核表']],'posts');const tab=TAB.info==='check'?'posts':TAB.info||'posts';
   if(tab==='mobile')h+=mobView(ed);
   if(tab==='maudit')h+=maView(ed);
   if(tab==='posts')h+=postsView(ed);
-  if(tab==='check'){
-    h+=`<div class="card"><h3><span class="ttl">貼文禁用詞檢查</span></h3><textarea id="ck" rows="7" placeholder="把要發的貼文貼在這裡">${esc(TAB.ck||'')}</textarea><div class="bar" style="margin-top:8px"><button class="btn teal" onclick="TAB.ck=$('#ck').value;render()">檢查</button></div>${TAB.ck!=null?checkOut(TAB.ck):''}<p class="mute">禁用詞檢查只是提醒，不等於法規合規保證。</p></div>
-    <div class="card" style="margin-top:14px"><h3><span class="ttl">禁用詞表</span></h3>${S.info.banned.length?'':'<div class="note warn">禁用詞清單尚未建立（待提供）。</div>'}<p class="mute">一行一個；要提供替代詞可寫成「詞=替代說法」。</p><textarea id="bw" rows="6" ${ed?'':'disabled'}>${esc(S.info.banned.map(w=>S.info.alts[w]?w+'='+S.info.alts[w]:w).join('\n'))}</textarea>${ed?`<div style="margin-top:8px"><button class="btn" onclick="saveBanned()">儲存詞表</button></div>`:''}</div>`;
-  }
   return h}
-function saveBanned(){const ls=splitLines($('#bw').value);S.info.banned=[];S.info.alts={};for(const l of ls){const[w,a]=l.split('=').map(s=>s.trim());if(!w)continue;S.info.banned.push(w);if(a)S.info.alts[w]=a}log('更新禁用詞表');save();toast('已儲存')}
-function checkOut(t){if(!t.trim())return'';const hits=S.info.banned.filter(w=>w&&t.includes(w));let out=esc(t);S.info.banned.slice().sort((a,b)=>b.length-a.length).forEach(w=>{if(w)out=out.split(esc(w)).join(`\u0000${esc(w)}\u0001`)});out=out.replace(/\u0000/g,'<span class="hl">').replace(/\u0001/g,'</span>');return`<p>${!S.info.banned.length?'<span class="tag w">尚未建立禁用詞表</span>':hits.length?`<span class="tag bad">發現 ${hits.length} 個需注意的詞</span> ${hits.map(w=>esc(w)+(S.info.alts[w]?'→建議：'+esc(S.info.alts[w]):'')).join('、')}`:'<span class="tag ok">沒有發現禁用詞</span>'}</p><div class="pre">${out}</div>`}
 function fbSet(){form('Facebook 粉專網址',[{k:'u',label:'粉專網址（例：https://www.facebook.com/你的粉專）'}],{u:S.info.fbUrl||''},o=>{const u=(o.u||'').trim();if(u&&!/^https:\/\/(www\.|m\.)?(facebook|fb)\.com\//.test(u)){toast('請貼 facebook.com 開頭的網址');return false}S.info.fbUrl=u;log('設定粉專網址')})}
 function fbDone(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;form('標記已發文',[{k:'link',label:'貼文連結（選填，貼上 FB 貼文網址）'}],{link:p.link||''},o=>{const lk=(o.link||'').trim();if(lk&&!/^https:\/\//.test(lk)){toast('連結要是 https:// 開頭');return false}p.status='已發文';p.link=lk;log('已發文 '+p.date);if(typeof fbAutoKick==='function')fbAutoKick()})}
 
