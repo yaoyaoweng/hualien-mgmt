@@ -37,7 +37,7 @@ const VO_ROOMS=[
     acts:[['會議記錄','fin','finSec','minutes'],['行事曆','cal'],['活動與課程報名','event']],
     plan:['跨組協作','共用文件']},
   {id:'lounge',name:'中央花園與咖啡休憩區',en:'The Lounge',slot:null,accent:'#244B43',x:53.828,y:53.135,lx:50.2,ly:50.6,interior:'office/v2/rooms/lounge.webp',thumb:'office/v2/rooms/lounge-640.webp',
-    acts:[['一分鐘呼吸','@breath'],['海浪聲','@waves'],['伸展','@stretch']], // @ 開頭＝relax.js 的舒壓功能，每個人都能用
+    acts:[['喝杯咖啡（3D）','@cafe','','',()=>Vo3.can()],['一分鐘呼吸','@breath'],['海浪聲','@waves'],['伸展','@stretch']], // @ 開頭每個人都能用：@cafe 到 3D 版喝咖啡，其他是 relax.js 的舒壓功能
     plan:['背景音樂','團隊交流']},
   {id:'reception',name:'接待大廳',en:'Reception',slot:null,accent:'#C6AF89',x:51.435,y:80.765,lx:50.9,ly:84.6,interior:'office/v2/rooms/reception.webp',thumb:'office/v2/rooms/reception-640.webp',
     acts:[['工作模式首頁','dash'],['公告','boss','boss','ann',()=>ROLE==='boss'],['活動與課程報名','event'],['行事曆','cal'],['人員名冊','roster'],['幕僚團隊','crew']],
@@ -98,7 +98,9 @@ function voShort(slot){const k=voWork(slot).kind;return{over:slot==='athena'?'�
 const Vo3={m:null,bad:false,
   can(){if(this._c==null){try{this._c=!!document.createElement('canvas').getContext('webgl2')}catch(e){this._c=false}}return this._c&&!this.bad},
   on(){return(Prefs.get('_prefs')||{}).voView==='3d'&&this.can()},
-  async mount(){const s=$('#vo3');if(!s)return;try{this.m=this.m||await import('./office3d/main.js');const now=$('#vo3');if(now)this.x=this.m.mount(now)}
+  /* 從哪裡點「喝杯咖啡」都會到 3D 版，自己的角色走去咖啡吧 */
+  async cafe(){closeModal();if(R==='office'&&this.on()&&this.x)return this.x.goCafe();this.todo=1;if(R!=='office')go('office');if(!this.on())await setPref({voView:'3d'})},
+  async mount(){const s=$('#vo3');if(!s)return;try{this.m=this.m||await import('./office3d/main.js');const now=$('#vo3');if(now){this.x=this.m.mount(now);if(this.todo){this.todo=0;this.x.goCafe()}}}
     catch(e){console.warn('3D 版載入失敗，改用高清全景',e);this.bad=true;if(R==='office'){toast('這台裝置開不了 3D 版，已改用高清全景');render()}}}};
 function voBadge(r){if(!r.slot||!voLead())return 0;const k=voTasks(r.slot);return r.slot==='athena'?(ROLE==='boss'?k.review:0)+k.overdue:k.overdue+k.back}
 function voHonor(){const m=ym();const hm=S.biz.months[m]?m:shiftM(m,-1);const hb=S.biz.months[hm];
@@ -123,8 +125,8 @@ function voSummary(r){const t=today();
   }return[]}
 
 /* ---------- 導覽 ---------- */
-function voActs(r){const ok=[],hid=[];for(const[label,route,tk,tv,cond]of r.acts){if(route[0]==='@'||canSee(route)&&(!cond||cond()))ok.push([label,route,tk,tv]);else hid.push(label)}return{ok,hid}}
-function voGo(route,tk,tv){if(route[0]==='@')return rxOpen(route.slice(1));closeModal();if(tk)TAB[tk]=tv;go(route)}
+function voActs(r){const ok=[],hid=[];for(const[label,route,tk,tv,cond]of r.acts){if((route[0]==='@'||canSee(route))&&(!cond||cond()))ok.push([label,route,tk,tv]);else hid.push(label)}return{ok,hid}}
+function voGo(route,tk,tv){if(route==='@cafe')return Vo3.cafe();if(route[0]==='@')return rxOpen(route.slice(1));closeModal();if(tk)TAB[tk]=tv;go(route)}
 function voToggle(){const to=R==='office'?'dash':'office';setPref({mode:to==='office'?'office':'work'});go(to)}
 function voWho(){return CLOUD?(ME.display_name||ME.email||''):ROLE==='boss'?(S.team.bossName||''):''}
 function voHead(r,size){if(r.slot)return avatar(r.slot,size);
