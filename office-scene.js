@@ -111,7 +111,7 @@ const VoScene={el:null,actors:{},period:null,timer:null,sx:null,
     this.el=e},
   /* 每次 render() 後把同一個場景節點放回去，人物位置與動畫不會重來 */
   mount(){const slot=$('#voScene');if(!slot)return;if(!this.el)this.build();slot.replaceWith(this.el);
-    this.setPeriod(VO_EXT.tod());
+    this.setPeriod(VO_EXT.tod());Fest.scene(this.el);
     const sc=$('.vo-scroll');if(sc){sc.scrollLeft=this.sx==null?(sc.scrollWidth-sc.clientWidth)/2:this.sx;sc.onscroll=()=>{this.sx=sc.scrollLeft}}
     Poses.loadAll().then(()=>this.syncActors());this.syncActors();
     if(!this.timer)this.timer=setInterval(()=>this.tick(),4500)},
@@ -166,4 +166,4 @@ const VoScene={el:null,actors:{},period:null,timer:null,sx:null,
 /* 房間室內圖上的人物（腳點與高度為室內圖的比例） */
 const VO_INSIDE={self:{x:.5,y:.965,h:.62,pose:'stand'},athena:{x:.25,y:.965,h:.64,pose:'stand'},edu:{x:.5,y:.93,h:.6,pose:'meeting'},org:{x:.5,y:.965,h:.6,pose:'talk'},biz:{x:.17,y:.965,h:.64,pose:'stand'},info:{x:.83,y:.95,h:.62,pose:'stand'},fin:{x:.52,y:.97,h:.62,pose:'read'}};
 function voInside(slot){const q=slot&&Poses.data[slot]&&Poses.data[slot][VO_INSIDE[slot].pose];if(!q)return'';const c=VO_INSIDE[slot],s=c.h/q.bh; // s：每個人物像素佔室內圖高度的比例
-  return`<span class="vo-in" style="left:${((c.x-q.ax*s*VO_SCENE.h/VO_SCENE.w)*100).toFixed(2)}%;top:${((c.y-q.ay*s)*100).toFixed(2)}%;height:${(q.h*s*100).toFixed(2)}%"><img src="${q.url}" alt=""></span>`}
+  return`<span class="vo-in" style="left:${((c.x-q.ax*s*VO_SCENE.h/VO_SCENE.w)*100).toFixed(2)}%;top:${((c.y-q.ay*s)*100).toFixed(2)}%;height:${(q.h*s*100).toFixed(2)}%"><img src="${q.url}" alt="">${Fest.hi(slot,q)}</span>`}

@@ -6,6 +6,7 @@ import {buildWorld,NAV,ROOM,BOUND,SEATS} from './world.js';
 import {makeLights} from './light.js';
 import {makePerson} from './people.js';
 import {Talk} from './talk.js';
+import {makeDecor} from './decor.js';
 const PI=Math.PI,{clamp,lerp}=T.MathUtils,rand=(a,b)=>a+Math.random()*(b-a),pick=L=>L[Math.floor(Math.random()*L.length)];
 const lite=()=>matchMedia('(max-width:820px),(pointer:coarse)').matches;
 
@@ -31,7 +32,7 @@ function create(){
   const LT=lite(),el=document.createElement('div');el.className='v3';el.innerHTML='<canvas class="v3-c" tabindex="0" aria-label="3D 虛擬辦公室，可拖曳旋轉、縮放，點房間進入"></canvas><div class="v3-l"></div><div class="v3-ui"><div class="v3-btns"><button data-a="look" title="換自己角色的造型" hidden>換造型</button><button data-a="walk" title="用自己的角色走進辦公室">走進去</button><button data-a="in" aria-label="放大">＋</button><button data-a="out" aria-label="縮小">−</button><button data-a="home">全景</button></div><div class="v3-acts" role="group" aria-label="自己的角色"></div><div class="v3-hint"></div><div class="v3-card" hidden></div></div>';
   const cv=el.querySelector('canvas'),lay=el.querySelector('.v3-l'),card=el.querySelector('.v3-card'),hint=el.querySelector('.v3-hint'),acts=el.querySelector('.v3-acts');
   const R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});let dpr=Math.min(devicePixelRatio||1,LT?1.75:2);R.setPixelRatio(dpr);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;R.toneMapping=T.NeutralToneMapping;
-  const scene=new T.Scene(),W=buildWorld(scene,{lite:LT}),light=makeLights(scene,R,W,{lite:LT});
+  const scene=new T.Scene(),W=buildWorld(scene,{lite:LT}),light=makeLights(scene,R,W,{lite:LT}),deco=makeDecor(scene,W,{lite:LT});
   const cam=new T.PerspectiveCamera(32,16/9,.5,700),ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.09;ctl.minDistance=4;ctl.minPolarAngle=.2;ctl.maxPolarAngle=1.38;ctl.screenSpacePanning=false;ctl.rotateSpeed=.6;ctl.zoomSpeed=.8;ctl.enableZoom=false;ctl.touches={ONE:1,TWO:3};
   let w=1,h=1,dirty=true,fly=null,walk=false,focus=null,alive=false,last=0,clock=0;
   const home=()=>{const a=w/h,f=Math.tan(cam.fov*PI/360),d=Math.max((a>1.2?34:26)/(2*f*a),(a>1.2?17:15)/f*.62);return{t:new T.Vector3(0,0,a>1.2?.5:.8),d,p:a>1.2?.84:.74,a:0}};
@@ -144,7 +145,7 @@ function create(){
   const openPerson=s=>{const p=P[s],r=VO_ROOMS.find(r=>r.slot===s);info(r.id);if(!walk)goView({t:new T.Vector3(p.x,1,p.z),d:w/h>1.2?7.5:9,p:1,a:clamp(p.sit>.5?Math.sin(p.yaw)*.75:0,-.9,.9)});if(motion()&&!p.chat&&!p.path&&!p.slide){speak(p,Talk.hello(X.tod));if(p.act!=='type'&&p.act!=='wave'){p.keep=p.act;p.act='wave';p.greet=clock+2.2}}};
 
   /* ---------- 自己的角色 ---------- */
-  let me=P.me;const LK=['me','me2','me3'];const setLook=(k,keep)=>{if(!LK.includes(k)||me.look0===k)return;const n=makePerson(k);n.slot='me';n.look0=k;scene.remove(me.root);scene.add(n.root);all[all.indexOf(me)]=n;n.work=me.work;n.set(me.x,me.z,me.yaw);n.sit=n.sitT=me.sitT;n.act=me.act;n.spot=me.spot;n.up=me.up;n.sip=me.sip-me.t+n.t;P.me=me=n;me.pose(.03);dirty=true;if(keep)Prefs.put('_prefs',{...(Prefs.get('_prefs')||{}),voMe:k}).catch(()=>{})};me.look0='me';
+  let me=P.me;const LK=['me','me2','me3'];const setLook=(k,keep)=>{if(!LK.includes(k)||me.look0===k)return;const n=makePerson(k);n.slot='me';n.look0=k;scene.remove(me.root);scene.add(n.root);all[all.indexOf(me)]=n;n.work=me.work;n.set(me.x,me.z,me.yaw);n.sit=n.sitT=me.sitT;n.act=me.act;n.spot=me.spot;n.up=me.up;n.sip=me.sip-me.t+n.t;P.me=me=n;me.pose(.03);deco.hat(me);dirty=true;if(keep)Prefs.put('_prefs',{...(Prefs.get('_prefs')||{}),voMe:k}).catch(()=>{})};me.look0='me';
   /* 自己的角色換動作；live：關掉「人物動態」時，還要繼續畫到什麼時候 */
   let live=0;const meAct=a=>{me.act=a;live=clock+4.5;dirty=true},hold=()=>coffee?'cup':'idle',cell=(x,z)=>{const a=NAV.nearest(x,z);return[NAV.x0+(a[0]+.5)*NAV.s,NAV.z0+(a[1]+.5)*NAV.s]};
   const rise=then=>{me.sitT=0;const f=cell(me.x,me.z);me.slide={x:f[0],z:f[1],k:0,x0:me.x,z0:me.z,then}};
@@ -209,8 +210,10 @@ function create(){
     if(!dirty)return;paintNow();
     // 跑不順時自動降低解析度與陰影更新頻率
     acc+=raw;if(++slow===45){const f=acc/45;slow=0;acc=0;if(f>.042&&f<1){if(dpr>1){dpr=Math.max(1,dpr-.35);R.setPixelRatio(dpr);R.setSize(w,h,false);W.halo.uniforms.h.value=h*dpr/(2*Math.tan(cam.fov*PI/360))}else eco=1}}};
-  return{el,P,W,cam,ctl,scene,R,NAV,ROOM,SPOT,SHARED,sync,openRoom,openPerson,meGo,setWalk,SEATS,sitOn,stand,goCafe,seatAt,full,get coffee(){return coffee},get brewing(){return brewAt>0},get me(){return me},goView,home,update,get walk(){return walk},get focus(){return focus},
-    resume(){size();sync();this.tod=VO_EXT.tod();dirty=true;if(!alive){alive=true;last=performance.now();requestAnimationFrame(frame)}if(!this.said){this.said=1;say(LT?'單指平移、兩指縮放與旋轉，點房間或人物看詳情':'拖曳旋轉、點一下後可用滾輪縮放，點房間或人物看詳情',7000)}},
+  /* 節日佈置：回到這一頁或改了設定時檢查要不要換 */
+  const dress=()=>{if(deco.set(Fest.id())){for(const p of all)deco.hat(p);dirty=true}};
+  return{el,P,W,cam,deco,ctl,scene,R,NAV,ROOM,SPOT,SHARED,sync,openRoom,openPerson,meGo,setWalk,SEATS,sitOn,stand,goCafe,seatAt,full,get coffee(){return coffee},get brewing(){return brewAt>0},get me(){return me},goView,home,update,get walk(){return walk},get focus(){return focus},
+    resume(){size();sync();dress();this.tod=VO_EXT.tod();dirty=true;if(!alive){alive=true;last=performance.now();requestAnimationFrame(frame)}if(!this.said){this.said=1;say(LT?'單指平移、兩指縮放與旋轉，點房間或人物看詳情':'拖曳旋轉、點一下後可用滾輪縮放，點房間或人物看詳情',7000)}},
     pause(){alive=false},
     /* 檢查用：不等真實時間，直接往前推 sec 秒再畫一格 */
     advance(sec){for(let t=0;t<sec;t+=1/30)step(1/30,motion());paintNow()}}

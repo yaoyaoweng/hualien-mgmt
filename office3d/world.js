@@ -259,7 +259,7 @@ export function buildWorld(scene,{lite=false}={}){
     fragmentShader:'varying vec3 d;uniform vec3 top,mid,low;uniform float star;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}void main(){float y=max(0.,d.y);vec3 c=mix(low,mid,smoothstep(0.,.16,y));c=mix(c,top,smoothstep(.12,.7,y));vec2 q=floor(d.xz/(d.y+.35)*90.);c+=star*step(.9965,h(q))*smoothstep(.05,.3,y)*h(q+3.);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'});
   const sky=new T.Mesh(new T.SphereGeometry(400,32,20),skyM);sky.frustumCulled=false;scene.add(sky);
   const cg=new T.BufferGeometry();cg.setAttribute('position',new T.Float32BufferAttribute(scene.userData.city.flat(),3));const cm=new T.PointsMaterial({size:.7,color:'#ffd08a',transparent:true,opacity:0,map:blobT,blending:T.AdditiveBlending,depthWrite:false});scene.add(new T.Points(cg,cm));
-  NAV.finish(-1.6,5.4);
+  NAV.base=NAV.g.slice();NAV.finish(-1.6,5.4); // base：還沒加節日擺飾的樣子，換節日時從這裡重算
   return{mats,screens,brew,sky:skyM,sea:seaM,halo:hm,city:cm,
     tick(t){U.uT.value=t;nm.offset.set(t*.012,t*.018);seaN.offset.set(t*.006,t*.004)}};
 }

@@ -1,7 +1,7 @@
 /* ========== 3D 虛擬辦公室：人物之間的日常對話 ==========
    這裡全部是情境對話，不是系統紀錄：不要寫進度、數字、日期、客戶或「已完成」這類會被當真的內容。
    真實狀態只看名牌（office.js 的 voShort）。每句 15 個字以內；第一句是走過去的人說，之後輪流。
-   要增減對話直接改下面的清單。 */
+   要增減對話直接改下面的清單；節日期間會穿插 festive.js 的節日對話。 */
 
 /* 走去同事座位討論：'誰>找誰' */
 const WORK={
@@ -58,10 +58,12 @@ const HELLO={morning:['早安','早，今天也加油'],day:['嗨，來看看我
 /* 每份清單洗牌後輪流用，全部講過一輪才會重複 */
 const bag={},deal=(k,L)=>{let q=bag[k];if(!q||!q.length)q=bag[k]=L.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);return q.pop()};
 const hourTW=()=>+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',hour12:false}).format(new Date());
+/* 節日對話：這次要不要用（k 是種類，p 是機率） */
+const fest=(k,p)=>{const L=Fest.talk(k);return L&&Math.random()<p?deal('fest'+Fest.id()+k,L):null};
 export const Talk={
   /* a 走去找 b；kind 是兩人目前的真實狀態種類 */
-  work(a,b,ka,kb){if(b==='athena'&&ka==='review')return deal('review',REVIEW);if(STATE[kb]&&b!=='athena'&&Math.random()<.5)return deal(kb,STATE[kb]);return deal(a+'>'+b,WORK[a+'>'+b])},
-  casual(tod){const h=hourTW(),k=tod==='day'&&h>=11&&h<13?'noon':tod;return(k==='stretch'||Math.random()<.55)&&CASUAL[k]?deal(k,CASUAL[k]):deal('any',CASUAL.any)},
-  solo:(slot,act)=>act==='phone'?deal('phone',SOLO.phone):deal('solo'+slot,SOLO[slot]),
-  hello:tod=>deal('hi'+tod,HELLO[tod]||HELLO.day),
+  work(a,b,ka,kb){if(b==='athena'&&ka==='review')return deal('review',REVIEW);if(STATE[kb]&&b!=='athena'&&Math.random()<.5)return deal(kb,STATE[kb]);return fest('work',.3)||deal(a+'>'+b,WORK[a+'>'+b])},
+  casual(tod){const f=fest('casual',.6);if(f)return f;const h=hourTW(),k=tod==='day'&&h>=11&&h<13?'noon':tod;return(k==='stretch'||Math.random()<.55)&&CASUAL[k]?deal(k,CASUAL[k]):deal('any',CASUAL.any)},
+  solo:(slot,act)=>act==='phone'?deal('phone',SOLO.phone):fest('solo',.3)||deal('solo'+slot,SOLO[slot]),
+  hello:tod=>tod!=='cafe'&&fest('hello',.6)||deal('hi'+tod,HELLO[tod]||HELLO.day),
   all:()=>[...Object.values(WORK).flat(2),...Object.values(STATE).flat(2),...REVIEW.flat(),...Object.values(CASUAL).flat(2),...Object.values(SOLO).flat(),...Object.values(HELLO).flat()],keys:()=>Object.keys(WORK)};
