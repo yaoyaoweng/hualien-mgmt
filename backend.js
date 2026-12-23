@@ -34,7 +34,7 @@ const SINGLE=[
   {kind:'edu.cfg',id:'daily',pick:S=>S.edu.daily||{},put:(S,d)=>{S.edu.daily=Object.assign(S.edu.daily||{},d)},grp:'edu'},
   {kind:'edu.cfg',id:'plan',pick:S=>S.edu.plan,put:(S,d)=>Object.assign(S.edu.plan,d),grp:'edu'},
   {kind:'fin.cfg',id:'main',pick:S=>({opening:S.fin.opening,cats:S.fin.cats,checks:S.fin.checks||{},bdays:S.fin.bdays||[],bdayDates:S.fin.bdayDates||{},bdayDone:S.fin.bdayDone||{}}),put:(S,d)=>Object.assign(S.fin,d),grp:'fin'},
-  {kind:'info.cfg',id:'main',pick:S=>({banned:S.info.banned,alts:S.info.alts,cats:S.info.cats,fbUrl:S.info.fbUrl||'',mobile:S.info.mobile||{target:'',months:{}},maudit:S.info.maudit||{},fbAuto:S.info.fbAuto||{url:'',key:'',page:'',ai:false},voice:S.info.voice||''}),put:(S,d)=>Object.assign(S.info,d),grp:'info'},
+  {kind:'info.cfg',id:'main',pick:S=>({banned:S.info.banned,alts:S.info.alts,cats:S.info.cats,fbUrl:S.info.fbUrl||'',mobile:S.info.mobile||{target:'',months:{}},maudit:S.info.maudit||{},fbAuto:S.info.fbAuto||{url:'',key:'',page:'',ai:false},voice:S.info.voice||'',canva:S.info.canva||[],autoAlex:S.info.autoAlex!==false,shareSrc:S.info.shareSrc||'',shareSeen:S.info.shareSeen||{}}),put:(S,d)=>Object.assign(S.info,d),grp:'info'},
   {kind:'center.cfg',id:'main',pick:S=>({gsheet:S.settings.gsheet,gcal:S.settings.gcal}),put:(S,d)=>{if(d.gsheet)S.settings.gsheet=d.gsheet;if(d.gcal)S.settings.gcal=d.gcal},grp:null},
 ];
 const PII=['phone','note'];
