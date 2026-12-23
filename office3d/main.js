@@ -97,13 +97,13 @@ function create(){
   let sig='';
   const sync=()=>{light.set(VO_EXT.tod());const g=JSON.stringify([slots.map(s=>[voWork(s),pName(s),Portraits.urls[s]]),VO_ROOMS.map(r=>[voSummary(r),voBadge(r),voTitle(r)]),today()]);if(g===sig)return;const first=!sig;sig=g;
     for(const s of slots){const k=P[s].work=voWork(s),i=k.list[0];pl[s].style.setProperty('--k',i?COLOR[k.kind]:'transparent');pl[s].innerHTML=`${avatar(s,24)}<span><b>${esc(pName(s))}</b>${i?`<small><i style="background:${COLOR[k.kind]}"></i>${esc(i.tag)}<em>：${esc(cut(i.text,15))}</em></small>`:''}</span>`;pl[s]._w=0;pl[s].setAttribute('aria-label',pName(s)+(i?'，'+i.tag+'：'+i.text:''))}
-    for(const r of VO_ROOMS){const b=voBadge(r);rl[r.id].innerHTML=`<i style="background:${r.accent}"></i>${esc(r.id==='my-office'?voTitle(r):r.name)}${b?`<span class="vo-bd">${b}</span>`:''}`}
+    for(const r of VO_ROOMS){const b=voBadge(r);rl[r.id].innerHTML=`<i style="background:${r.accent}"></i>${esc(r.id==='my-office'?voTitle(r):r.name)}<em>${esc(r.en)}</em>${b?`<span class="vo-bd">${b}</span>`:''}`}
     W.screens.forEach(draw);if(first){start();setLook((Prefs.get('_prefs')||{}).voMe||(Prefs.get(SELF)||{}).look3d)}if(focus)info(focus);requestAnimationFrame(()=>{for(const s of slots)pl[s]._w=pl[s].offsetWidth;for(const k in rl)rl[k]._w=rl[k].offsetWidth;dirty=true});dirty=true};
   document.fonts&&document.fonts.ready.then(()=>{W.screens.forEach(draw);dirty=true});
 
   /* ---------- 房間卡 ---------- */
   const info=id=>{const r=VO_ROOM[id];focus=id;const k=r.slot?P[r.slot].work:null,st=r.slot?voStatus(r.slot):null,{ok}=voActs(r);
-    card.innerHTML=`<div class="v3-ch">${r.slot||(r.id==='my-office'&&Portraits.urls[SELF])?voHead(r,38):`<i style="background:${r.accent}"></i>`}<div class="grow"><b>${esc(voTitle(r))}</b><small>${esc(r.slot?r.name:r.en)}</small></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}<button class="v3-x" aria-label="關閉">✕</button></div>`+
+    card.innerHTML=`<div class="v3-ch">${r.slot||(r.id==='my-office'&&Portraits.urls[SELF])?voHead(r,38):`<i style="background:${r.accent}"></i>`}<div class="grow"><b>${esc(voTitle(r))}</b><small>${esc((r.slot?r.name+'・':'')+r.en)}</small></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}<button class="v3-x" aria-label="關閉">✕</button></div>`+
       (k&&k.list.length?`<ul>${k.list.slice(0,4).map(i=>`<li><span style="color:${COLOR[i.kind]}">${esc(i.tag)}</span>${esc(i.text)}</li>`).join('')}</ul>`:`<p>${voSummary(r).map(esc).join('<br>')}</p>`)+
       `<div class="v3-ca">${ok.slice(0,3).map((a,i)=>`<button class="btn sm" data-i="${i}">${esc(a[0])}</button>`).join('')}<button class="btn sm pri" data-i="more">全部功能</button></div>`;
     card.hidden=false;card.querySelector('.v3-x').onclick=()=>{close();if(!walk)goView(home())};card.querySelectorAll('.v3-ca button').forEach(b=>b.onclick=()=>{if(b.dataset.i==='more')voOpen(id);else{const[,ro,tk,tv]=ok[+b.dataset.i];voGo(ro,tk,tv)}});dirty=true};
