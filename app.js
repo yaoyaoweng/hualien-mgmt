@@ -601,7 +601,7 @@ function vAI(){
     <div class="bar" style="margin:12px 0 0"><button class="btn sm" onclick="editPersona('${s.slot}')">${I('pen',14)}編輯</button><button class="btn sm" onclick="pickPortrait('${s.slot}')">換肖像</button>${custom?`<button class="btn sm ghost danger-t" onclick="resetPersona('${s.slot}')">恢復預設</button>`:''}</div></div>`}).join('')}</div>`;
   return h}
 function editPersona(slot){const p=persona(slot);form('編輯 '+SLOT[slot].dept+' 幕僚',[{k:'name',label:'名字',req:1,half:1},{k:'title',label:'職稱',half:1},{k:'gender',label:'性別',type:'select',opts:['','女','男','不指定'],half:1},{k:'nationality',label:'國籍風格',half:1},{k:'age',label:'年齡',half:1},{k:'address',label:'怎麼稱呼你',half:1,ph:'例如：老闆、總監'},{k:'look',label:'外型描述'},{k:'personality',label:'個性'},{k:'skills',label:'專長'},{k:'tone',label:'溝通語氣'},{k:'belief',label:'核心信念'}],p,o=>{const cur=Prefs.get(slot)||{};Prefs.put(slot,{...cur,...o}).then(()=>{toast('已儲存');render()}).catch(e=>toast('儲存失敗：'+e.message))})}
-function resetPersona(slot){confirmBox('把這位幕僚恢復成系統預設？（名字、設定與肖像都會清除）',async()=>{await Portraits.clear(slot);delete Prefs.data[slot];if(CLOUD&&ME){await SB.from('user_settings').delete().eq('user_id',ME.id).eq('slot',slot)}else localStorage.setItem('hl_user_settings',JSON.stringify(Prefs.data));render()})}
+function resetPersona(slot){confirmBox('把這位幕僚恢復成系統預設？（名字、設定、肖像與動作圖都會清除）',async()=>{await Portraits.clear(slot);await Poses.clear(slot);delete Prefs.data[slot];if(CLOUD&&ME){await SB.from('user_settings').delete().eq('user_id',ME.id).eq('slot',slot)}else localStorage.setItem('hl_user_settings',JSON.stringify(Prefs.data));render()})}
 function pickPortrait(slot){modal(`<h2>換肖像</h2><p class="mute">請上傳你有權使用的圖片（建議使用自行生成或有授權的圖片），不要上傳他人照片。</p><input type="file" id="pp" accept="image/*"><div id="lib" style="margin-top:12px"></div><div class="acts"><button class="btn" onclick="closeModal()">取消</button><button class="btn p" id="ppok">上傳</button></div>`,async m=>{
   m.querySelector('#ppok').onclick=async()=>{const f=m.querySelector('#pp').files[0];if(!f){toast('請選擇圖片');return}try{const b=await normalizePortrait(f);await Portraits.put(slot,b);await Prefs.put(slot,{...(Prefs.get(slot)||{}),portrait:'own'});closeModal();render();toast('已更新肖像')}catch(e){toast('上傳失敗：'+e.message)}};
   const box=m.querySelector('#lib');if(!CLOUD){box.innerHTML='<p class="mute">形象庫：雲端版才提供。</p>';return}
@@ -661,7 +661,7 @@ function render(){applyTheme();const root=$('#root');
   if(BOOT_VIEW){root.innerHTML=BOOT_VIEW;return}
   if(!CLOUD&&!S.team.bossHash){root.innerHTML=setupView();return}
   if(!canSee(R))R='dash';
-  root.innerHTML=shell(VIEWS[R]());if(CLOUD)setSyncBadge(Sync.dirty?'pending':'ok')}
+  root.innerHTML=shell(VIEWS[R]());if(R==='office')VoScene.mount();if(CLOUD)setSyncBadge(Sync.dirty?'pending':'ok')}
 async function boot(){
   BOOT_VIEW=null;
   if(KEY_ERR){BOOT_VIEW=`<div class="auth"><div class="auth-card"><h2>設定錯誤</h2><p>config.js 放了 Secret／service_role 金鑰。這把金鑰能繞過所有權限，<b>絕對不能放在網頁裡</b>。</p><p>請立刻到 Supabase 後台 Settings → API Keys 把這把 Secret key 作廢重建，再把 config.js 改成 Publishable key。</p></div></div>`;render();return}
