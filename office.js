@@ -93,7 +93,7 @@ function voWork(slot){const L=[],add=(kind,tag,text)=>{if(text)L.push({kind,tag,
 /* 3D 版：選了才下載（約 650 KB），載不到或裝置不支援就留在高清全景 */
 const Vo3={m:null,bad:false,
   can(){if(this._c==null){try{this._c=!!document.createElement('canvas').getContext('webgl2')}catch(e){this._c=false}}return this._c&&!this.bad},
-  on(){const v=(Prefs.get('_prefs')||{}).voView;return this.can()&&(v?v==='3d':matchMedia('(min-width:821px) and (pointer:fine)').matches)},
+  on(){return(Prefs.get('_prefs')||{}).voView==='3d'&&this.can()},
   async mount(){const s=$('#vo3');if(!s)return;try{this.m=this.m||await import('./office3d/main.js');const now=$('#vo3');if(now)this.x=this.m.mount(now)}
     catch(e){console.warn('3D 版載入失敗，改用高清全景',e);this.bad=true;if(R==='office'){toast('這台裝置開不了 3D 版，已改用高清全景');render()}}}};
 function voBadge(r){if(!r.slot||!voLead())return 0;const k=voTasks(r.slot);return r.slot==='athena'?(ROLE==='boss'?k.review:0)+k.overdue:k.overdue+k.back}
@@ -157,7 +157,7 @@ function vOffice(){const t=today(),pf=Prefs.get('_prefs')||{},tod=VO_EXT.tod(),w
   <div class="vo-top"><div><div class="en-k">Hualien Team Virtual Office</div><h2 class="vo-h">花蓮業務中心・虛擬辦公室</h2></div><span class="sp"></span>
     <div class="vo-env"><span id="voClock">${esc(voNow())}</span><span class="tag" id="voTodTag">${VO_TOD[tod]}</span>${wx?`<span class="tag">${esc(wx.text)}</span>`:''}</div>
     <button class="btn" onclick="voToggle()">${I('grid',16)}切換到工作模式</button></div>
-  <div class="vo-ctl">${Vo3.can()?`<div class="vo-seg" role="group" aria-label="顯示方式">${[['3d','3D 互動'],['hd','高清全景']].map(([k,l])=>`<button class="${d3===(k==='3d')?'on':''}" aria-pressed="${d3===(k==='3d')}" onclick="setPref({voView:'${k}'})">${l}</button>`).join('')}</div>`:''}<div class="vo-seg" role="group" aria-label="窗外時段">${[['','自動'],...VO_PERIODS].map(([k,l])=>`<button class="${cur===k?'on':''}" aria-pressed="${cur===k}" onclick="setPref({voTod:'${k}'})">${l}</button>`).join('')}</div>
+  <div class="vo-ctl">${Vo3.can()?`<div class="vo-seg" role="group" aria-label="顯示方式">${[['hd','高清全景'],['3d','3D 互動']].map(([k,l])=>`<button class="${d3===(k==='3d')?'on':''}" aria-pressed="${d3===(k==='3d')}" onclick="setPref({voView:'${k}'})">${l}</button>`).join('')}</div>`:''}<div class="vo-seg" role="group" aria-label="窗外時段">${[['','自動'],...VO_PERIODS].map(([k,l])=>`<button class="${cur===k?'on':''}" aria-pressed="${cur===k}" onclick="setPref({voTod:'${k}'})">${l}</button>`).join('')}</div>
     ${has||d3?`<div class="vo-seg"><button class="${mo?'on':''}" aria-pressed="${mo}" onclick="setPref({voMotion:${!mo}})">人物動態${mo?'開':'關'}</button></div>`:''}</div>
 ${d3?`<div class="v3-wrap"><div id="vo3" class="v3"><div class="v3-load">3D 辦公室載入中…</div></div></div>`:`  <div class="vo-scroll" tabindex="0" aria-label="辦公室全景，手機可左右滑動"><div class="vo-stage" style="aspect-ratio:${VO_W}/${VO_H}"><div id="voScene"></div>${fest?`<img class="vo-layer" src="${fest}" alt="">`:''}
     ${VO_ROOMS.map(hs).join('')}</div></div>`}
