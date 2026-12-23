@@ -76,7 +76,7 @@ function shell(inner){
   const me=CLOUD?(ME.display_name||ME.email):roleName(ROLE);
   const rl=GROUPS[ROLE]?GUI[ROLE].short+(CLOUD?'負責人':''):(ROLE_LABEL[ROLE]||'');
   const ini=(CLOUD?(ME.display_name||ME.email||'?'):(ROLE==='boss'?(S.team.bossName||'主'):GROUPS[ROLE]?GROUPS[ROLE].name:'訪')).trim().slice(0,1).toUpperCase();
-  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0)+(typeof rmDue==='function'&&rmDue()?1:0)+(typeof bdayAlert==='function'&&bdayAlert()?1:0)+(typeof maPending==='function'?maPending().length:0)+(typeof postPending==='function'?postPending().length:0);
+  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0)+(typeof rmDue==='function'&&rmDue()?1:0)+(typeof bdayAlert==='function'&&bdayAlert()?1:0)+(typeof maPending==='function'?maPending().length:0)+(typeof postPending==='function'?postPending().length:0)+(typeof ptAlert==='function'?ptAlert():0);
   const bn=[['dash','home','首頁'],['groups','grid','組別'],['cal','calendar','行事曆'],['event','clipboard','報名'],['me','person','我的']];
   return`<div class="app"><aside class="side">
    <div class="brand"><span class="logo">H</span><div><b>花蓮業務中心</b><small>TEAM WORKSPACE</small></div></div>
@@ -162,6 +162,7 @@ function vDash(){
   if(typeof maNote==='function')o+=maNote();
   if(typeof fbNote==='function')o+=fbNote();
   if(typeof postNote==='function')o+=postNote();
+  if(typeof ptCard==='function')o+=ptCard();
   if(typeof rmCard==='function')o+=rmCard();
   if(ROLE==='boss'&&!CLOUD&&days>14)o+=`<div class="note warn b12">${I('alert',16)} ${days>900?'還沒有備份過':'已經 '+days+' 天沒備份'}，換手機或清除瀏覽器會讓資料消失。<a href="#settings">前往備份</a></div>`;
   // 今日行程
@@ -235,7 +236,7 @@ function vCal(){const m=TAB.calM||ym();const t=today();const dim=new Date(+m.sli
   return h}
 function groupCard(k,span){const t=today(),m=ym();const p=persona(k);const lead=ROLE==='boss'||!!GROUPS[ROLE];
   const ts=S.tasks.filter(x=>x.group===k&&x.status!=='完成');const od=ts.filter(x=>x.due&&x.due<t).length;
-  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、EIP 截圖辨識、頒獎 PPT、獎狀',info:'FB 粉專發文、行動投保率、社群媒體查核表',fin:'公基金、營運基金、教育訓練費用三本帳、活動記帳、同仁生日'}[k];
+  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、例會得獎海報、獎狀、抽獎',info:'FB 粉專發文、行動投保率、社群媒體查核表',fin:'公基金、營運基金、教育訓練費用三本帳、活動記帳、同仁生日'}[k];
   let foot='';
   if(k==='edu'){const nx=S.edu.courses.filter(c=>c.date>=t&&c.status!=='已取消').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];foot=nx?`下一堂 ${fmtShort(nx.date)} ${nx.topic}`:'尚未排下一堂課'}
   if(k==='org'){const pl=S.event.events.filter(e=>['org','biz'].includes(e.g)&&['規劃中','待主管核准'].includes(e.st)).length;foot=`本月報聘 ${orgRecs('hire',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場${pl?`・企劃待處理 ${pl}`:''}`}
@@ -443,7 +444,7 @@ function printDraw(){printHTML('主持記錄表',`<h1>花蓮業務中心 ${S.edu
 /* ========== 業務推動組 ========== */
 function vBiz(){
   const ed=can('biz');const lead=ROLE==='boss'||!!GROUPS[ROLE];
-  let h=personaHead('biz')+lockNote('biz')+tabs('biz',[['honor','三強三傑榮耀榜'],['events','活動與文件'],['claims','請款單'],['lottery','抽獎']],'honor');const tab=TAB.biz||'honor';
+  let h=personaHead('biz')+lockNote('biz')+tabs('biz',[['honor','三強三傑榮耀榜'],['poster','例會海報與頒獎'],['events','活動與文件'],['claims','請款單'],['lottery','抽獎']],'honor');const tab=TAB.biz||'honor';
   if(tab==='honor'){
     const m=TAB.bizM||ym();const b=S.biz.months[m]||{};const st=b.strong||[],el=b.elite||[],kg=b.kings||{};
     h+=`<div class="bar"><button class="btn sm" onclick="TAB.bizM=shiftM('${m}',-1);render()">${I('left',16)}</button><input type="month" value="${m}" onchange="TAB.bizM=this.value;render()"><button class="btn sm" onclick="TAB.bizM=shiftM('${m}',1);render()">${I('right',16)}</button>${b.st?`<span class="tag ${b.st==='已公布'?'ok':b.st==='已核對'?'gold':''}">${esc(b.st)}</span>`:''}${ed?`<button class="btn p" onclick="editHonor('${m}')">編輯</button><button class="btn" onclick="pasteHonor('${m}')">貼上業績表自動排名</button><select onchange="setHonorSt('${m}',this.value)"><option value="">狀態…</option>${['草稿','已核對','已公布'].map(s=>`<option${b.st===s?' selected':''}>${s}</option>`).join('')}</select>`:''}<span class="sp"></span>${lead?`<button class="btn gold" onclick="printAwards('${m}')">列印獎狀</button><button class="btn" onclick="copy(honorText('${m}'))">複製 LINE 賀報</button>`:''}</div>`;
@@ -453,6 +454,7 @@ function vBiz(){
     <div class="card gold-b"><h3><span class="ttl">三傑（個人）</span></h3>${[0,1,2].map(i=>`<div class="rank"><span>${medal[i]}</span><b>${esc(el[i]?.name||'—')}</b><span class="mute">${esc(el[i]?.unit||'')}</span><b>${esc(el[i]?.score||'')}</b></div>`).join('')}</div></div>
     <div class="kgrid" style="margin-top:14px">${[['case','件數王'],['prem','保費王'],['recruit','增員王']].map(([k,t])=>`<div class="kpi g"><div class="l">${t}</div><div class="v sm">${esc(kg[k]?.name||'—')}</div><div class="s">${esc(kg[k]?.val||'')}</div></div>`).join('')}</div>`;
   }
+  if(tab==='poster')h+=ptView(TAB.ptM||ptCurM());
   if(tab==='events')h+=`<div class="note">活動的企劃書、結案報告、業務連繫單、請款單都在活動裡面：點進活動往下捲到「活動文件」。</div>`+eventList('biz');
   if(tab==='claims')h+=clmView(can('biz')||can('org'));
   if(tab==='lottery'){
