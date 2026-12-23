@@ -444,7 +444,7 @@ function printDraw(){printHTML('主持記錄表',`<h1>花蓮業務中心 ${S.edu
 /* ========== 業務推動組 ========== */
 function vBiz(){
   const ed=can('biz');const lead=ROLE==='boss'||!!GROUPS[ROLE];
-  let h=personaHead('biz')+lockNote('biz')+tabs('biz',[['honor','三強三傑榮耀榜'],['poster','例會海報'],['events','活動與文件'],['claims','請款單'],['lottery','抽獎']],'honor');const tab=TAB.biz||'honor';
+  let h=personaHead('biz')+lockNote('biz')+tabs('biz',[['honor','三強三傑榮耀榜'],['poster','例會海報與頒獎'],['events','活動與文件'],['claims','請款單'],['lottery','抽獎']],'honor');const tab=TAB.biz||'honor';
   if(tab==='honor'){
     const m=TAB.bizM||ym();const b=S.biz.months[m]||{};const st=b.strong||[],el=b.elite||[],kg=b.kings||{};
     h+=`<div class="bar"><button class="btn sm" onclick="TAB.bizM=shiftM('${m}',-1);render()">${I('left',16)}</button><input type="month" value="${m}" onchange="TAB.bizM=this.value;render()"><button class="btn sm" onclick="TAB.bizM=shiftM('${m}',1);render()">${I('right',16)}</button>${b.st?`<span class="tag ${b.st==='已公布'?'ok':b.st==='已核對'?'gold':''}">${esc(b.st)}</span>`:''}${ed?`<button class="btn p" onclick="editHonor('${m}')">編輯</button><button class="btn" onclick="pasteHonor('${m}')">貼上業績表自動排名</button><select onchange="setHonorSt('${m}',this.value)"><option value="">狀態…</option>${['草稿','已核對','已公布'].map(s=>`<option${b.st===s?' selected':''}>${s}</option>`).join('')}</select>`:''}<span class="sp"></span>${lead?`<button class="btn gold" onclick="printAwards('${m}')">列印獎狀</button><button class="btn" onclick="copy(honorText('${m}'))">複製 LINE 賀報</button>`:''}</div>`;
@@ -454,7 +454,7 @@ function vBiz(){
     <div class="card gold-b"><h3><span class="ttl">三傑（個人）</span></h3>${[0,1,2].map(i=>`<div class="rank"><span>${medal[i]}</span><b>${esc(el[i]?.name||'—')}</b><span class="mute">${esc(el[i]?.unit||'')}</span><b>${esc(el[i]?.score||'')}</b></div>`).join('')}</div></div>
     <div class="kgrid" style="margin-top:14px">${[['case','件數王'],['prem','保費王'],['recruit','增員王']].map(([k,t])=>`<div class="kpi g"><div class="l">${t}</div><div class="v sm">${esc(kg[k]?.name||'—')}</div><div class="s">${esc(kg[k]?.val||'')}</div></div>`).join('')}</div>`;
   }
-  if(tab==='poster')h+=ptView(TAB.bizM||ym());
+  if(tab==='poster')h+=ptView(TAB.ptM||ptCurM());
   if(tab==='events')h+=`<div class="note">活動的企劃書、結案報告、業務連繫單、請款單都在活動裡面：點進活動往下捲到「活動文件」。</div>`+eventList('biz');
   if(tab==='claims')h+=clmView(can('biz')||can('org'));
   if(tab==='lottery'){
