@@ -48,7 +48,7 @@ async function fbNow(id){const p=S.info.posts.find(x=>x.id===id);if(!p)return;if
   confirmBox('現在就把這則貼文發到 Facebook 粉專？發出後就是公開的。',async()=>{try{toast('發文中…',8000);await fbCall('queue',{items:fbQueueItems()});const j=await fbCall('publish',{id});fbApply(j);toast(FBS.done[id]?'已發到粉專':'發文失敗：'+(FBS.err[id]||'未知原因'),5000)}catch(e){toast('發文失敗：'+e.message,5000)}})}
 
 /* --- 首頁提醒 --- */
-function fbNote(){if(!fbAutoOn()||!(ROLE==='boss'||can('info')))return'';fbPull();
+function fbNote(){if(aiOn()&&(ROLE==='boss'||can('info')))setTimeout(alexAuto,3000);if(!fbAutoOn()||!(ROLE==='boss'||can('info')))return'';fbPull();
   const bad=S.info.posts.filter(p=>FBS.err[p.id]&&p.status!=='已發文');
   if(!bad.length&&!FBS.msg)return'';
   return`<div class="note warn" style="cursor:pointer" onclick="TAB.info='posts';go('info')">FB 自動發文：${bad.length?`${bad.length} 則沒發出去（${esc(bad.map(p=>fmtD(p.date)).join('、'))}）`:''}${FBS.msg?`連線問題：${esc(FBS.msg)}`:''}，點這裡看看。</div>`}
@@ -57,7 +57,7 @@ function fbNote(){if(!fbAutoOn()||!(ROLE==='boss'||can('info')))return'';fbPull(
 function fbBar(ed){const boss=ROLE==='boss';
   if(!fbOn())return boss?`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow"><b>還沒啟用粉專小幫手。</b>設定後 Alex 會幫忙寫稿和做圖卡、Athena 會先做法規初審，也可以設定到時間自動發到粉專。</span><button class="btn gold sm" onclick="fbAutoSetup()">設定粉專小幫手</button></div>`
     :`<div class="note">粉專小幫手（Alex 寫稿、Athena 初審、自動發文）要由單位主管先完成設定。</div>`;
-  if(fbAutoOn())fbPull();const a=fbA();
+  if(fbAutoOn())fbPull();if(aiOn())setTimeout(alexAuto,3000);const a=fbA();
   const parts=[a.ai?'✅ Alex／Athena AI 已啟用':'⚪ AI 還沒設定金鑰',a.page?`✅ 自動發文已開啟（${esc(a.page)}）`:'⚪ FB 自動發文還沒連接'];
   return`<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">${parts.join('　')}${a.page?`<br><span class="mute">只有「已審核」的貼文會在發文日的時間自動發出（15 分鐘內）。${FBS.queued.length?`目前排了 ${FBS.queued.length} 則。`:''}</span>`:''}${FBS.msg?`<br><span class="warn-t">連線問題：${esc(FBS.msg)}</span>`:''}</span>${a.page&&ed?`<button class="btn sm" onclick="fbQueueSync()">重新排入</button>`:''}${boss?`<button class="btn sm" onclick="fbAutoSetup()">設定</button>`:''}</div>`}
 
