@@ -1,10 +1,10 @@
 /* ========== Google 行事曆「公勝花蓮」串接 ==========
    透過主管自己帳號部署的 Google Apps Script 網頁應用程式讀寫行事曆：
    ・讀：行事曆頁、首頁「今日行程」顯示 Google 上的行程
-   ・寫：主管跟秘書長說、並按過確認的行程，寫進主管行事曆（見 athena-say.js）
+   ・寫：主管跟秘書長說、並按過確認的行程，寫進主管自己的主要行事曆（見 athena-say.js）
    ・寫：教育訓練組月課表的課程自動同步到 Google（只動本系統建立的事件，不會碰你手動建立的行程） */
 "use strict";
-const GCAL_TZ='Asia/Taipei',GCAL_SV=2; /* 程式版本：2 起可以把主管確認過的行程寫進主管行事曆 */
+const GCAL_TZ='Asia/Taipei',GCAL_SV=3; /* 程式版本：3 起把主管確認過的行程寫進主管自己的主要行事曆（「公勝行事曆」是公司的，主管只能看） */
 function gcfg(){S.settings.gcal=Object.assign({url:'',key:'',calName:'公勝花蓮'},S.settings.gcal||{});return S.settings.gcal}
 function gcalOn(){const g=gcfg();return!!(g.url&&g.key)}
 const GC={months:{},loading:{},err:'',last:''};const GB={months:{},loading:{},err:''};
@@ -25,7 +25,7 @@ function gcalLoadMonth(m,force){if(!gcalOn()||GC.loading[m]||(!force&&GC.months[
   const dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
   gcalCall('list',null,{from:m+'-01',to:m+'-'+pad(dim)}).then(j=>{GC.months[m]=j.events||[];GC.err='';GC.calTitle=j.cal||''}).catch(e=>{GC.err=e.message;GC.months[m]=GC.months[m]||[]}).finally(()=>{delete GC.loading[m];if(R==='cal'||R==='dash')render()})}
 function gbLoadMonth(m){if(!gbOn()||GB.loading[m]||GB.months[m])return;GB.loading[m]=true;const dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
-  gcalCall('list',null,{from:m+'-01',to:m+'-'+pad(dim)},true).then(j=>{GB.months[m]=j.events||[];GB.err=''}).catch(e=>{GB.err=e.message;GB.months[m]=GB.months[m]||[]}).finally(()=>{delete GB.loading[m];if(R==='cal'||R==='dash'||R==='boss')render()})}
+  gcalCall('list',null,{from:m+'-01',to:m+'-'+pad(dim),own:1},true).then(j=>{GB.months[m]=j.events||[];GB.err=''}).catch(e=>{GB.err=e.message;GB.months[m]=GB.months[m]||[]}).finally(()=>{delete GB.loading[m];if(R==='cal'||R==='dash'||R==='boss')render()})}
 /* 主管私人行事曆（公勝行事曆）：只有單位主管看得到 */
 function gbItems(from,to){const L=[];if(!gbOn())return L;
   for(let m=from.slice(0,7);m<=to.slice(0,7);m=shiftM(m,1)){gbLoadMonth(m);
@@ -66,7 +66,8 @@ function gcalStatus(){if(!gcalOn())return'';return GC.syncing?'同步中…':GC.
 /* --- 主管設定 --- */
 function gcalScript(key,name,bkey,bname){return`/* 花蓮營運平台 ⇄ Google 行事曆「${name}」
    這段程式在你自己的 Google 帳號執行，只會讀寫「${name}」這個行事曆；
-   「${bname}」只有單位主管本人的金鑰讀得到；只會加入主管在平台上按過確認的行程，也只能刪除這樣加入的行程。 */
+   「${bname}」只讀取；你自己的主要行事曆會讀取，並加入你在平台上按過確認的行程，也只能刪除這樣加入的行程。
+   這兩個都只有單位主管本人的金鑰能用。 */
 const CAL_NAME=${JSON.stringify(name)};
 const KEY=${JSON.stringify(key)};
 const BOSS_CAL=${JSON.stringify(bname)};
@@ -77,13 +78,14 @@ function out_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMi
 function d_(s,t){return new Date(s+'T'+(t||'00:00')+':00+08:00')}
 function f_(d,p){return Utilities.formatDate(d,TZ,p)}
 function doGet(e){try{const p=e.parameter;const boss=!!BOSS_KEY&&p.key===BOSS_KEY;if(p.key!==KEY&&!boss)return out_({ok:false,error:'key'});
-  const c=boss&&p.which==='boss'?cal_(BOSS_CAL):cal_();if(p.action==='ping')return out_({ok:true,cal:c.getName(),v:${GCAL_SV}});
-  const evs=c.getEvents(d_(p.from),new Date(d_(p.to).getTime()+864e5));
-  return out_({ok:true,cal:c.getName(),events:evs.map(ev=>{const ad=ev.isAllDayEvent();const s=ad?ev.getAllDayStartDate():ev.getStartTime();const en=ad?new Date(ev.getAllDayEndDate().getTime()-864e5):ev.getEndTime();
-    return{title:ev.getTitle(),date:f_(s,'yyyy-MM-dd'),endDate:f_(en,'yyyy-MM-dd'),start:ad?'':f_(s,'HH:mm'),end:ad?'':f_(en,'HH:mm'),allDay:ad,loc:ev.getLocation(),hl:ev.getTag('hlid')||''}})})}
+  const isB=boss&&p.which==='boss';const c=isB?cal_(BOSS_CAL):cal_();if(p.action==='ping')return out_({ok:true,cal:c.getName(),v:${GCAL_SV},own:isB?CalendarApp.getDefaultCalendar().getName():''});
+  const get=(k,own)=>k.getEvents(d_(p.from),new Date(d_(p.to).getTime()+864e5)).map(ev=>row_(ev,own));const mine=isB&&p.own?CalendarApp.getDefaultCalendar():null;
+  return out_({ok:true,cal:c.getName(),events:(mine&&mine.getId()===c.getId()?[]:get(c,false)).concat(mine?get(mine,true):[])})}
   catch(err){return out_({ok:false,error:String(err.message||err)})}}
+function row_(ev,own){const ad=ev.isAllDayEvent();const s=ad?ev.getAllDayStartDate():ev.getStartTime();const en=ad?new Date(ev.getAllDayEndDate().getTime()-864e5):ev.getEndTime();
+  return{own,title:ev.getTitle(),date:f_(s,'yyyy-MM-dd'),endDate:f_(en,'yyyy-MM-dd'),start:ad?'':f_(s,'HH:mm'),end:ad?'':f_(en,'HH:mm'),allDay:ad,loc:ev.getLocation(),hl:ev.getTag('hlid')||''}}
 function doPost(e){const lock=LockService.getScriptLock();lock.waitLock(30000);try{const b=JSON.parse(e.postData.contents);if(b.key!==KEY&&!(BOSS_KEY&&b.key===BOSS_KEY))return out_({ok:false,error:'key'});
-  if(b.action==='bossAdd'||b.action==='bossDel'){if(!BOSS_KEY||b.key!==BOSS_KEY)return out_({ok:false,error:'key'});const bc=cal_(BOSS_CAL);
+  if(b.action==='bossAdd'||b.action==='bossDel'){if(!BOSS_KEY||b.key!==BOSS_KEY)return out_({ok:false,error:'key'});const bc=CalendarApp.getDefaultCalendar();
     if(b.action==='bossDel'){const ev=bc.getEventById(b.id);if(!ev||!ev.getTag('hlbid'))return out_({ok:false,error:'找不到這個行程，可能已經刪除'});ev.deleteEvent();return out_({ok:true})}
     if(!b.title||!b.date||!b.rid)return out_({ok:false,error:'行程資料不完整'});
     bc.getEvents(d_(b.date),new Date(d_(b.date).getTime()+864e5)).forEach(ev=>{if(ev.getTag('hlbid')===b.rid)ev.deleteEvent()});
@@ -114,7 +116,7 @@ function gcalSetup(){if(ROLE!=='boss'){toast('請單位主管到「設定」連�
   modal(`<h2>連結 Google 行事曆</h2>
   <p class="mute" style="margin-top:0">只要做一次。要用擁有「${esc(g.calName)}」行事曆的 Google 帳號操作。</p>
   <label class="f"><span>團隊行事曆（大家看得到，課程會同步過去）</span><input id="gcName" value="${esc(g.calName)}"></label>
-  <label class="f"><span>主管行事曆（只有你看得到，跟秘書長說的行程會排進這裡；不需要就留空）</span><input id="gbName" value="${esc(gb.calName)}"></label>
+  <label class="f"><span>主管行事曆（只讀取，平台上只有你看得到；跟秘書長說的行程會排進你自己的 Google 行事曆）</span><input id="gbName" value="${esc(gb.calName)}"></label>
   <ol class="steps">
   <li>按下面「複製程式碼」。</li>
   <li>打開 <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com 新專案</a>，把裡面原本的字全部刪掉，貼上程式碼，按上方💾儲存。</li>
@@ -142,7 +144,7 @@ function gcalSetup(){if(ROLE!=='boss'){toast('請單位主管到「設定」連�
       catch(e){Object.assign(gcfg(),old);toast(e.message,5000)}}})}
 /* 已連結過的人更新程式碼：網址和金鑰都不變 */
 function gcalUpdate(){if(ROLE!=='boss'||!gbOn()){gcalSetup();return}const g=gcfg(),gb=gbcfg();
-  modal(`<h2>更新行事曆程式</h2><p class="mute" style="margin-top:0">做一次就好，大約 3 分鐘。更新後，跟秘書長說的行程按確認就會直接排進「${esc(gb.calName)}」。請用當初連結的 Google 帳號、在電腦上操作。</p>
+  modal(`<h2>更新行事曆程式</h2><p class="mute" style="margin-top:0">做一次就好，大約 3 分鐘。更新後，跟秘書長說的行程按確認就會直接排進你自己的 Google 行事曆，不會寫進「${esc(gb.calName)}」。請用當初連結的 Google 帳號、在電腦上操作。</p>
   <ol class="steps"><li>按下面「複製新程式碼」。</li>
   <li>打開 <a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a>，點進當初建立的行事曆專案，把裡面的字全部刪掉，貼上新程式碼，按上方💾儲存。</li>
   <li>右上角「部署」→「管理部署作業」→ 按✏️鉛筆 →「版本」選<b>「新版本」</b>→ 按「部署」。如果要求授權，跟第一次一樣按允許。</li>
