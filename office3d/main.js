@@ -2,11 +2,11 @@
    資料與權限一律用 office.js 的 voWork()／voSummary()／voOpen()，這裡不另外讀寫資料。
    名牌上的狀態與房間螢幕＝系統真實紀錄；走動和對話＝情境動畫（依有沒有待辦決定坐著工作或走動，對話內容在 talk.js）。 */
 import * as T from './three.office.min.js';
-import {buildWorld,NAV,ROOM,BOUND,SEATS} from './world.js';
-import {makeLights} from './light.js';
-import {makePerson} from './people.js';
-import {Talk} from './talk.js';
-import {makeDecor} from './decor.js';
+import {buildWorld,NAV,ROOM,BOUND,SEATS} from './world.js?v=2.49.1';
+import {makeLights} from './light.js?v=2.49.1';
+import {makePerson} from './people.js?v=2.49.1';
+import {Talk} from './talk.js?v=2.49.1';
+import {makeDecor} from './decor.js?v=2.49.1';
 const PI=Math.PI,{clamp,lerp}=T.MathUtils,rand=(a,b)=>a+Math.random()*(b-a),pick=L=>L[Math.floor(Math.random()*L.length)];
 const lite=()=>matchMedia('(max-width:820px),(pointer:coarse)').matches;
 
