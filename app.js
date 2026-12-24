@@ -76,7 +76,7 @@ function shell(inner){
   const me=CLOUD?(ME.display_name||ME.email):roleName(ROLE);
   const rl=GROUPS[ROLE]?GUI[ROLE].short+(CLOUD?'負責人':''):(ROLE_LABEL[ROLE]||'');
   const ini=(CLOUD?(ME.display_name||ME.email||'?'):(ROLE==='boss'?(S.team.bossName||'主'):GROUPS[ROLE]?GROUPS[ROLE].name:'訪')).trim().slice(0,1).toUpperCase();
-  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0)+(typeof rmDue==='function'&&rmDue()?1:0)+(typeof bdayAlert==='function'&&bdayAlert()?1:0)+(typeof maPending==='function'?maPending().length:0)+(typeof postPending==='function'?postPending().length:0)+(typeof ptAlert==='function'?ptAlert():0)+(typeof mlAlert==='function'?mlAlert():0)+(typeof tcAlert==='function'?tcAlert():0)+(typeof acAlert==='function'?acAlert():0);
+  const t=today();const alerts=S.tasks.filter(x=>x.status!=='完成'&&(ROLE==='boss'?((x.due&&x.due<t)||x.status==='待核'):GROUPS[ROLE]?x.group===ROLE&&((x.due&&x.due<t)||x.status==='退回'):false)).length+(ROLE==='boss'&&typeof audPending==='function'?audPending().length:0)+(typeof rmDue==='function'&&rmDue()?1:0)+(typeof bdayAlert==='function'&&bdayAlert()?1:0)+(typeof maPending==='function'?maPending().length:0)+(typeof postPending==='function'?postPending().length:0)+(typeof ptAlert==='function'?ptAlert():0)+(typeof atAlert==='function'?atAlert():0)+(typeof mlAlert==='function'?mlAlert():0)+(typeof tcAlert==='function'?tcAlert():0)+(typeof acAlert==='function'?acAlert():0);
   const bn=[['dash','home','首頁'],['groups','grid','組別'],['cal','calendar','行事曆'],['event','clipboard','報名'],['me','person','我的']];
   return`<div class="app"><aside class="side">
    <div class="brand"><span class="logo">H</span><div><b>花蓮業務中心</b><small>TEAM WORKSPACE</small></div></div>
@@ -158,6 +158,7 @@ function vDash(){
   o+=voDashCard();
   o+=sayBar('b12');
   if(typeof athenaAuditNote==='function')o+=athenaAuditNote();
+  if(typeof atCard==='function')o+=atCard();
   if(typeof mlCard==='function')o+=mlCard();
   if(typeof tcCard==='function')o+=tcCard();
   if(typeof acCard==='function')o+=acCard();
@@ -275,7 +276,7 @@ function vBoss(){
   let h=personaHeadAthena()+tabs('boss',list,'tasks');
   const t=today();
   if(tab==='tasks'){
-    if(isB)h+=sayBar('say-mb');
+    if(isB)h+=sayBar('say-mb')+(typeof atCard==='function'?atCard('say-mb'):'');
     if(isB&&typeof gbOn==='function'&&gbOn()){const ws=today(),we=addDays(ws,6);const bi=gbItems(ws,we).sort((a,b)=>(a.date+(a.time||'00')).localeCompare(b.date+(b.time||'00')));h+=`<div class="card" style="margin-bottom:16px;--gc:#A67D5D"><h3>${avatar('athena',30)}<span class="ttl">Athena 掌握的主管行程・未來 7 天</span><span class="sp"></span><span class="mute">「${esc(gbcfg().calName)}」和你自己的行事曆・平台上只有你看得到</span></h3>${bi.length?bi.map(i=>`<div class="row" onclick="${i.go}" style="cursor:pointer"><span class="mute" style="width:84px">${fmtD(i.date)}</span><b class="tm" style="width:52px">${esc(i.time||'全天')}</b><span class="grow">${esc(i.title)}</span></div>`).join(''):`<div class="empty-s">${GB.err?'讀取失敗：'+esc(GB.err):Object.keys(GB.loading).length?'讀取中…':'未來 7 天沒有主管行程'}</div>`}</div>`}
     const f=TAB.bossF||(isB?'open':ROLE);
     let ls=S.tasks.slice().sort((a,b)=>(a.status==='完成')-(b.status==='完成')||(a.due||'9').localeCompare(b.due||'9'));
