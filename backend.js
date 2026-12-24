@@ -40,6 +40,14 @@ const SINGLE=[
   {kind:'center.cfg',id:'main',pick:S=>({gsheet:S.settings.gsheet,gcal:S.settings.gcal,...(S.info.fbLegacy?{}:{fbAuto:S.info.fbAuto})}),put:(S,d)=>{if(d.gsheet)S.settings.gsheet=d.gsheet;if(d.gcal)S.settings.gcal=d.gcal;if(d.fbAuto&&(d.fbAuto.key||!S.info.fbLegacy))S.info.fbAuto=d.fbAuto},grp:null},
 ];
 const PII=['phone','note'];
+/* 銀行帳號只留在填寫的那台裝置，不上傳雲端：上傳前拿掉，讀回來時再從這台裝置補上 */
+const Acct={legacy:new Set(),key:()=>'hl_acct_'+(ME?ME.id:'local'),
+  all(){try{return JSON.parse(localStorage.getItem(this.key())||'{}')}catch(e){return{}}},
+  put(m){try{localStorage.setItem(this.key(),JSON.stringify(m))}catch(e){toast('銀行帳號沒有存成功：裝置空間不足',4000)}},
+  keep(S){const old=this.all(),m={...old};for(const c of(S.org&&S.org.claims)||[]){if(!('acct'in c))continue;if(c.acct)m[c.id]=c.acct;else delete m[c.id]}if(JSON.stringify(m)!==JSON.stringify(old))this.put(m)},
+  /* 以前存在雲端的帳號：先留一份在這台裝置，再由主管的裝置把雲端那份清掉（Cloud.pull） */
+  fill(claims){const m=this.all();let n=0;this.legacy.clear();for(const c of claims){if(c.acct){this.legacy.add('claim|'+c.id);if(!m[c.id]){m[c.id]=c.acct;n++}}if(m[c.id])c.acct=m[c.id]}if(n)this.put(m)},
+  strip:d=>JSON.parse(JSON.stringify(d),(k,v)=>k==='acct'?undefined:v)};
 function toRecords(S){
   const m=new Map();const add=(kind,id,g,data)=>m.set(kind+'|'+id,{kind,id:String(id),owner_group:g??null,data});
   for(const d of MAP){const arr=get(S,d.path)||[];for(const x of arr){if(!x.id)x.id=uid();add(d.kind,x.id,d.grp?d.grp(x):null,x)}}
@@ -48,8 +56,8 @@ function toRecords(S){
   for(const p of S.roster||[]){if(!p.id)p.id=uid();add('person',p.id,null,omit(p,PII));if(PII.some(k=>p[k])||p._pii)add('person_pii',p.id,null,{phone:p.phone||'',note:p.note||''})}
   for(const e of S.event.events||[]){if(!e.id)e.id=uid();add('event',e.id,e.g||null,omit(e,['regs','claims']));
     for(const r of e.regs||[]){if(!r.id)r.id=uid();add('reg',r.id,e.g||null,{...r,event_id:e.id})}
-    for(const c of e.claims||[]){if(!c.id)c.id=uid();add('claim',c.id,e.g||null,{...c,event_id:e.id})}}
-  for(const c of (S.org&&S.org.claims)||[]){if(!c.id)c.id=uid();add('claim',c.id,'org',{...c,event_id:''})}
+    for(const c of e.claims||[]){if(!c.id)c.id=uid();add('claim',c.id,e.g||null,{...omit(c,['acct']),event_id:e.id})}}
+  for(const c of (S.org&&S.org.claims)||[]){if(!c.id)c.id=uid();add('claim',c.id,'org',{...omit(c,['acct']),event_id:''})}
   return m}
 function fromRecords(rows){
   const S=blank();S.ver=2;const by={};for(const r of rows)(by[r.kind]=by[r.kind]||[]).push(r);
@@ -63,6 +71,7 @@ function fromRecords(rows){
   for(const r of sortT(by['reg']||[])){const x={...r.data,id:r.id,_by:r.created_by};(regs[x.event_id]=regs[x.event_id]||[]).push(x);delete x.event_id}
   S.org.claims=[];
   for(const r of sortT(by['claim']||[])){const x={...r.data,id:r.id};if(!x.event_id){delete x.event_id;S.org.claims.push(x);continue}(claims[x.event_id]=claims[x.event_id]||[]).push(x);delete x.event_id}
+  Acct.fill(S.org.claims);
   S.event.events=sortT(by['event']||[]).map(r=>({...r.data,id:r.id,regs:regs[r.id]||[],claims:claims[r.id]||[]}));
   return migrate(S)}
 
@@ -110,7 +119,7 @@ const Cloud={
   async claimAdmin(){const{data,error}=await SB.rpc('claim_first_admin');if(error)throw error;return data},
   async pull(){
     const rows=[];for(let from=0;;from+=1000){const{data,error}=await SB.from('records').select('kind,id,owner_group,data,created_by,created_at').order('kind').order('id').range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
-    S=fromRecords(rows);Sync.reset(S);
+    S=fromRecords(rows);Sync.reset(S);if(ME&&ME.role==='admin'&&Acct.legacy.size){for(const k of Acct.legacy)Sync.snap.set(k,'');Sync.schedule()}
     if(S.info.fbLegacy&&ME&&ME.role==='admin'&&!this.moved){this.moved=true;S.info.fbLegacy=false;Sync.schedule()}
     const{data:gs}=await SB.from('group_state').select('*');LOCKS=Object.fromEntries((gs||[]).map(g=>[g.group_key,g.locked]));S.team.locked=LOCKS;
     cacheLocal();setSyncBadge('ok');return S},
@@ -130,7 +139,7 @@ const Cloud={
 
 /* ---------- 對外：save() 與身分 ---------- */
 function save(){
-  if(CLOUD){Sync.schedule();cacheLocal();return}
+  if(CLOUD){Acct.keep(S);Sync.schedule();cacheLocal();return}
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('儲存失敗：裝置空間不足，請匯出備份')}
 }
 function roleFromProfile(p){if(!p||!p.active)return'none';if(p.role==='admin')return'boss';if(p.role==='leader'&&p.group_key)return p.group_key;return'member'}

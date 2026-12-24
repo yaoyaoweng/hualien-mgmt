@@ -78,7 +78,7 @@ function aclSetup(){modal(`<h2>更新資料庫權限</h2><p class="mute" style="
   <ol class="steps"><li>按下面「複製指令」。</li>
   <li>打開 <a href="${sbDash('/sql/new')}" target="_blank" rel="noopener">Supabase 的 SQL Editor</a>，貼上，按「Run」。</li>
   <li>看到「Success」就回到這裡按「檢查」。</li></ol>
-  <p class="mute">更新後，各組負責人看得到：財務收支、同仁生日、增員、請款單（含收款帳號）、報名名單和各組任務。名冊的電話和備註維持只有教育訓練組、組織發展組看得到，一般成員看得到的範圍不變。</p>
+  <p class="mute">更新後，各組負責人看得到：財務收支、同仁生日、增員、請款單（不含銀行帳號，帳號只留在填寫的裝置）、報名名單和各組任務。名冊的電話和備註維持只有教育訓練組、組織發展組看得到，一般成員看得到的範圍不變。</p>
   <div class="bar"><button class="btn gold" id="iv_cp" disabled>讀取指令中…</button></div>
   <div class="acts"><button class="btn" onclick="closeModal()">關閉</button><button class="btn p" id="iv_ck">檢查</button></div>`,m=>{
   copySrc(m.querySelector('#iv_cp'),'supabase/open-groups.sql','複製指令');
