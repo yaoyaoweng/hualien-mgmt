@@ -28,7 +28,7 @@ function mlRow(x){const i=ML_SHOW.push(x)-1;
 /* 首頁卡片 */
 function mlCard(){if(!gbOn())return'';mlLoad();ML_SHOW=[];const L=mlState();if(!L.length)return'';
   const n=TAB.mlAll?L.length:4,hot=L.some(x=>x.left<=3);
-  return`<div class="c b12" id="mlCard" style="border-left:4px solid ${hot?'#A67D5D':SLOT.athena.color}"><div class="ch">${avatar('athena',34)}<span style="margin-left:10px">${esc(pName('athena'))}：有 ${L.length} 封信要你處理</span><span class="sp"></span><span class="mute">只有你看得到</span></div>${L.slice(0,n).map(mlRow).join('')}${L.length>n?`<div class="row"><a class="link" onclick="TAB.mlAll=1;render()">還有 ${L.length-n} 封，全部顯示</a></div>`:''}</div>`}
+  return`<div class="c b12" id="mlCard" style="border-left:4px solid ${hot?'#A67D5D':SLOT.athena.color}"><div class="ch">${avatar('athena',34)}<span style="margin-left:10px">${esc(pName('athena'))}：有 ${L.length} 封信要你處理</span><span class="sp"></span><span class="mute" style="white-space:nowrap">只有你看得到</span></div>${L.slice(0,n).map(mlRow).join('')}${L.length>n?`<div class="row"><a class="link" onclick="TAB.mlAll=1;render()">還有 ${L.length-n} 封，全部顯示</a></div>`:''}</div>`}
 /* 存檔前先讀雲端最新一份，避免蓋掉別台裝置的紀錄 */
 async function mlMut(fn){try{if(CLOUD&&ME){const a=await Cloud.getSettings();if(a[ML_SLOT])Prefs.data[ML_SLOT]=a[ML_SLOT]}
     const old=addDays(today(),-120);await Prefs.put(ML_SLOT,{recs:fn(mlRecs().filter(r=>r.at>=old))});return true}
