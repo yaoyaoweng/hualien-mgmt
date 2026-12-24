@@ -32,7 +32,7 @@ function tcAway(e){const tx=e.title+' '+(e.loc||'');return!TC_HERE.test(tx)&&(TC
 /* 行事曆事件 → 行程：兩本行事曆重複的、連續幾天同名的，併成一趟 */
 function tcCal(){const L=[];if(ROLE!=='boss'||!gcalOn())return L;
   for(const e of TCG.ev){if(e.hl||!e.title||!e.date)continue;let end=e.endDate||e.date;if(!e.allDay&&e.end==='00:00'&&end>e.date)end=addDays(end,-1);
-    if(/請款|取消/.test(e.title))continue;
+    if(/請款|取消/.test(e.title)||mlIs(e))continue;
     const sure=e.title.includes('出差'),away=tcAway(e);
     if(sure||away)L.push({start:e.date,end,title:e.title.trim(),loc:e.loc||'',sure})}
   L.sort((a,b)=>a.start.localeCompare(b.start)||b.end.localeCompare(a.end));const out=[];
