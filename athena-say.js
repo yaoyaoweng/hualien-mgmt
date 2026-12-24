@@ -1,4 +1,4 @@
-/* ========== 跟秘書長說，就排行程 ==========
+/* ========== 跟秘書長說，就排行程（任務在 athena-task.js） ==========
    ・主管打字或用說的，例如「明天下午三點跟王經理開會」，整理成日期、時間、地點
    ・先對照主管行事曆、團隊行事曆與平台上的課程活動，撞期會提醒；主管按確認後才寫進主管自己的 Google 行事曆
    ・整理行程只在這台裝置上用規則解讀，不送 AI、不存雲端、不寫入修改紀錄；只有單位主管看得到
@@ -44,7 +44,7 @@ function sayDate(s,base,ctx){const Y=+base.slice(0,4),Mo=+base.slice(5,7);const 
   return null}
 const SAY_VERB='開|跟|和|與|見|談|吃|聚|參加|上課|拜訪|討論|簽|面談|舉行|舉辦|辦|看|做|碰面|集合|面試|授課|主持|有|喝|約|聽|領|拿|接|送';
 function sayTitle(s){s=s.replace(/\u0001+/g,SAY_M).split(SAY_M).map(x=>x.replace(/^[\s,，。、;；.!！]+|[\s,，。、;；.!！]+$/g,'')).filter(Boolean).join('');let p;
-  do{p=s;s=s.replace(/^(?:hi|hello|嗨|哈囉|你好)[\s,，]*/i,'').replace(/^(?:athena|秘書長|秘書)[\s,，]*/i,'').replace(/^(?:請|麻煩你?|幫我|幫忙|記得|臨時|安排|新增|加入|加上|加|排進?|登記|記一下)(?:一下)?(?:[一1]?個)?/,'').replace(/^(?:我(?:們)?(?:要|有|會|想|得)?(?:[一1]?個)?)(?=.{2})|^(?:會|要|有)[一1]?個|^(?:要|有)(?=.{2})/,'').replace(/^(?:行程|時間|日期|主題)\s*[:是]?\s*(?=.{2})/,'').replace(/^[\s,，。、:的]+/,'').replace(/(?:謝謝你?|感謝|喔|哦|唷|啦|吧|的行程)$/,'').replace(/[\s,，。、;；:!！]+$/,'')}while(p!==s);
+  do{p=s;s=s.replace(/^(?:hi|hello|嗨|哈囉|你好)[\s,，]*/i,'').replace(/^(?:athena|秘書長|秘書)[\s,，]*/i,'').replace(/^(?:請(?!假|客)|麻煩你?|幫我|幫忙|記得|臨時|安排|新增|加入|加上|加|排進?|登記|記一下)(?:一下)?(?:[一1]?個)?/,'').replace(/^(?:我(?:們)?(?:要|有|會|想|得)?(?:[一1]?個)?)(?=.{2})|^(?:會|要|有)[一1]?個|^(?:要|有)(?=.{2})/,'').replace(/^(?:行程|時間|日期|主題)\s*[:是]?\s*(?=.{2})/,'').replace(/^[\s,，。、:的]+/,'').replace(/(?:謝謝你?|感謝|喔|哦|唷|啦|吧|的行程)$/,'').replace(/[\s,，。、;；:!！]+$/,'')}while(p!==s);
   return s==='會'?'開會':/^(行程|事|事情)$/.test(s)?'':s}
 /* 主要入口：一段話 → {title,date,endDate,start,end,allDay,loc,notes,has} */
 function sayParse(text,base,now){base=base||today();let s=sayNorm(text);const notes=[],has={};const o={title:'',date:'',endDate:'',start:'',end:'',allDay:false,loc:'',notes,has};const cut=(i,n)=>{s=s.slice(0,i)+SAY_M+s.slice(i+n)};let m;
@@ -85,7 +85,7 @@ function saySplit(text){const T=new RegExp(SAY_T),out=[];for(const p of String(t
 
 /* ---------- 對照行事曆 ---------- */
 const SAY={owner:null,msgs:[],drafts:[],cache:{},ver:0,verErr:'',rec:null};
-function sayReset(){sayStop();Object.assign(SAY,{msgs:[],drafts:[],cache:{},ver:0,verErr:''})}
+function sayReset(){sayStop();Object.assign(TK,{drafts:[],last:false});Object.assign(SAY,{msgs:[],drafts:[],cache:{},ver:0,verErr:''})}
 async function sayEvents(from,to,force){const k=from+to,c=SAY.cache[k];if(!force&&c&&Date.now()-c.at<6e4)return c.v;
   const L=[],miss=[],q={from:addDays(from,-1),to,own:1,extra:gbExtra()};const seen=new Set();const add=x=>{const id=[x.title,x.date,x.start].join('|');if(!seen.has(id)){seen.add(id);L.push(x)}};
   const rs=await Promise.allSettled([gbOn()?gcalCall('list',null,q,true):Promise.reject(new Error('off')),gcalOn()?gcalCall('list',null,q):Promise.reject(new Error('off'))]);
@@ -101,7 +101,7 @@ function sayEvLine(e){return`<div class="say-ev"><b>${e.start?esc(e.start)+'–'
 /* ---------- 對話 ---------- */
 function sayMsg(who,html){SAY.msgs.push({who,html});if(SAY.msgs.length>30)SAY.msgs.shift()}
 function sayIsAsk(t,p){return/有空|有沒有(?:其他)?(?:行程|事|約|安排)|(?:什麼|哪些|幾個)(?:行程|事|約|安排)|(?:行程|安排)(?:嗎|呢|[?？])/.test(t)||(!p.title&&!p.start&&/行程$/.test(t.trim())&&!/排|新增|加/.test(t))}
-async function saySend(text){text=String(text||'').trim();if(!text||ROLE!=='boss')return;sayMsg('me',esc(text));const live=SAY.drafts[SAY.drafts.length-1];
+async function saySend(text){text=String(text||'').trim();if(!text||ROLE!=='boss')return;sayMsg('me',esc(text));text=tkTake(text);if(!text)return;TK.last=false;const live=SAY.drafts[SAY.drafts.length-1];
   const p0=sayParse(text);
   if(sayIsAsk(text,p0)){const wk=/(這|本|下)個?(?:週|周|禮拜|星期)(?![一二三四五六日天])/.exec(text);let a=p0.date,b=p0.endDate;if(wk){a=addDays(weekStart(today()),wk[1]==='下'?7:0);b=addDays(a,6);if(a<today())a=today()}
     sayMsg('ath','我看一下行事曆…');sayDraw();const mine=SAY.msgs[SAY.msgs.length-1];
@@ -115,8 +115,8 @@ async function saySend(text){text=String(text||'').trim();if(!text||ROLE!=='boss
     if(ch.length){live.notes=p.notes.filter(x=>x.includes('當成下午')||x.includes('請確認'));sayMsg('ath',`好，${ch.join('和')}改好了：${esc(sayWhen(live))}${live.loc?'，'+esc(live.loc):''}。`);sayDraw();sayCheck(live);return}
     sayMsg('ath','我不確定要改哪裡，請直接在下面的卡片上修改。');sayDraw();return}
   const made=[];let base=null;for(const part of saySplit(text)){const p=sayParse(part);if(base&&!p.has.date){const n=tcDays(p.date,base);p.date=base;p.endDate=addDays(p.endDate,n);p.notes=p.notes.filter(x=>!x.startsWith('你沒說哪一天'))}if(p.has.date)base=p.date;
-    if(!p.title&&!p.has.date&&!p.has.time)continue;made.push({id:uid(),...p,st:'draft',chk:null})}
-  if(!made.length||made.every(d=>!d.has.date&&!d.has.time)){sayMsg('ath','我沒聽到日期或時間。可以這樣說：「明天下午三點在公司跟王經理開會」。');sayDraw();return}
+    if(!p.title&&!p.has.date&&!p.has.time)continue;made.push({id:uid(),...p,raw:part,st:'draft',chk:null})}
+  if(!made.length||made.every(d=>!d.has.date&&!d.has.time)){sayMsg('ath','我沒聽懂。行程可以這樣說：「明天下午三點在公司跟王經理開會」；任務可以這樣說：「請教育訓練組週五前交課表」。');sayDraw();return}
   SAY.drafts.push(...made);sayMsg('ath',made.length>1?`我整理成 ${made.length} 個行程，確認後我再排進去：`:'我整理好了，確認後我再排進去：');sayDraw();made.forEach(d=>sayCheck(d))}
 async function sayCheck(d){const k=d.chkKey=uid();d.chk=null;sayFoot(d);try{const r=await sayEvents(d.date,d.endDate);if(d.chkKey!==k)return;d.chk=r}catch(e){if(d.chkKey!==k)return;d.chk={list:[],miss:['行事曆']}}sayFoot(d);const b=$('#sayLog');if(b&&d===SAY.drafts[SAY.drafts.length-1]&&!b.contains(document.activeElement))b.scrollTop=b.scrollHeight}
 async function sayVer(){if(!gbOn()){SAY.ver=1;return}try{const j=await gcalCall('ping',null,null,true);SAY.ver=j.v||1;SAY.verErr=''}catch(e){SAY.ver=1;SAY.verErr=e.message}SAY.drafts.forEach(sayFoot);sayTip()}
@@ -152,18 +152,18 @@ function sayFootHTML(d){let h='';const bad=sayBad(d);const ck=d.chk;const clash=
     if(ck.miss.length)h+=`<div class="warn-t" style="font-size:13px">讀不到${ck.miss.join('、')}，沒辦法完整確認有沒有撞期。</div>`}
   if(d.err)h+=`<div class="warn-t">${esc(d.err)}</div>`;
   const lab=d.busy?'排進去中…':!SAY.ver?'準備中…':(clash.length?'撞期，還是要排':SAY.ver<GCAL_WV?'到 Google 行事曆儲存':'排進行事曆');
-  return h+`<div class="say-b"><button class="btn" onclick="sayDrop('${d.id}')"${d.busy?' disabled':''}>不排了</button><button class="btn ${clash.length?'warn-b':'p'}" onclick="sayOK('${d.id}')"${d.busy||!SAY.ver||bad?' disabled':''}>${lab}</button></div>${bad?`<div class="mute" style="text-align:right">${bad}</div>`:''}`}
+  return h+`<div class="say-b"><button class="btn" onclick="sayDrop('${d.id}')"${d.busy?' disabled':''}>不排了</button><button class="btn" onclick="tkFromSay('${d.id}')"${d.busy?' disabled':''}>改成任務</button><button class="btn ${clash.length?'warn-b':'p'}" onclick="sayOK('${d.id}')"${d.busy||!SAY.ver||bad?' disabled':''}>${lab}</button></div>${bad?`<div class="mute" style="text-align:right">${bad}</div>`:''}`}
 function sayFoot(d){const c=document.getElementById('say_'+d.id);if(c)c.querySelector('.say-f').innerHTML=sayFootHTML(d)}
 function sayCard1(d){const f=(k,t,l)=>`<label><span>${l}</span><input data-f="${k}" type="${t}" value="${esc(d[k])}" on${t==='text'?'input':'change'}="saySet('${d.id}','${k}',this.value)"></label>`;
   return`<div class="say-d" id="say_${d.id}">${f('title','text','行程')}<div class="say-g dt">${f('date','date','日期')}${d.allDay?f('endDate','date','到'):f('start','time','開始')+f('end','time','結束')}</div>
   <div class="say-g">${f('loc','text','地點')}<label class="say-c"><input type="checkbox"${d.allDay?' checked':''} onchange="saySet('${d.id}','allDay',this.checked)">全天</label></div>
   <div class="say-n">${d.notes.map(n=>`<div>${esc(n)}</div>`).join('')}</div><div class="say-f">${sayFootHTML(d)}</div></div>`}
 function sayDraw(){const b=$('#sayLog');if(!b)return;const av=avatar('athena',28);
-  b.innerHTML=(SAY.msgs.length?'':`<div class="say-m">${av}<div>有臨時的行程，直接跟我說就好。例如：<div class="say-e">${['明天下午三點跟王經理開會','下週二早上十點到十二點在公司面試','後天有什麼行程？'].map(x=>`<button class="btn sm" onclick="saySend('${x}')">${x}</button>`).join('')}</div></div></div>`)
-    +SAY.msgs.map(m=>m.who==='me'?`<div class="say-m mine"><div>${m.html}</div></div>`:`<div class="say-m">${av}<div>${m.html}</div></div>`).join('')+SAY.drafts.map(sayCard1).join('');
+  b.innerHTML=(SAY.msgs.length?'':`<div class="say-m">${av}<div>有臨時的行程或任務，直接跟我說就好。例如：<div class="say-e">${['明天下午三點跟王經理開會',`請 ${pName('edu')} 週五前交下個月課表`,'提醒我月底前確認尾牙場地','後天有什麼行程？','有哪些任務？'].map(x=>`<button class="btn sm" onclick="saySend(this.textContent)">${esc(x)}</button>`).join('')}</div></div></div>`)
+    +SAY.msgs.map(m=>m.who==='me'?`<div class="say-m mine"><div>${m.html}</div></div>`:`<div class="say-m">${av}<div>${m.html}</div></div>`).join('')+SAY.drafts.map(sayCard1).join('')+tkCards();
   b.scrollTop=b.scrollHeight}
 function sayTip(){const t=$('#sayTip');if(!t)return;
-  t.innerHTML=!gbOn()?`還沒連結主管行事曆，確認後會打開 Google 行事曆讓你按儲存。<a onclick="gcalSetup()">連結主管行事曆</a>`:SAY.verErr?`行事曆連不上（${esc(SAY.verErr)}），確認後會改成打開 Google 行事曆讓你按儲存。`:SAY.ver&&SAY.ver<GCAL_WV?`更新行事曆程式後才能直接排進去，現在會打開 Google 行事曆讓你按儲存。<a onclick="gcalUpdate()">怎麼更新</a>`:'會排進你自己的 Google 行事曆，團隊看不到。'}
+  t.innerHTML=!gbOn()?`還沒連結主管行事曆，確認後會打開 Google 行事曆讓你按儲存。<a onclick="gcalSetup()">連結主管行事曆</a>`:SAY.verErr?`行事曆連不上（${esc(SAY.verErr)}），確認後會改成打開 Google 行事曆讓你按儲存。`:SAY.ver&&SAY.ver<GCAL_WV?`更新行事曆程式後才能直接排進去，現在會打開 Google 行事曆讓你按儲存。<a onclick="gcalUpdate()">怎麼更新</a>`:'行程排進你自己的 Google 行事曆，團隊看不到；任務派給組別後，該組負責人看得到。'}
 const SayRec=window.SpeechRecognition||window.webkitSpeechRecognition;
 function sayStop(){const r=SAY.rec;SAY.rec=null;if(r)try{r.abort()}catch(e){}const b=$('#sayMic');if(b)b.classList.remove('on')}
 function sayMic(){const inp=$('#sayIn');if(!inp)return;if(SAY.rec){const r=SAY.rec;try{r.stop()}catch(e){sayStop()}return}
@@ -175,10 +175,10 @@ function sayMic(){const inp=$('#sayIn');if(!inp)return;if(SAY.rec){const r=SAY.r
   try{r.start();$('#sayMic').classList.add('on')}catch(e){SAY.rec=null;toast(kb,4000)}}
 function sayOpen(mic){if(ROLE!=='boss')return;const me=(typeof ME!=='undefined'&&ME&&ME.id)||'local';if(SAY.owner!==me){sayReset();SAY.owner=me}
   modal(`<div class="say-h">${avatar('athena',40)}<div class="grow"><b>跟 ${esc(pName('athena'))} 說</b><div class="mute" id="sayTip"></div></div><button class="btn sm" data-x="c">關閉</button></div><div id="sayLog" aria-live="polite"></div>
-  <form class="say-i"><input id="sayIn" autocomplete="off" enterkeyhint="send" aria-label="跟秘書長說行程" placeholder="例如：明天下午三點跟王經理開會"><button type="button" class="btn" id="sayMic" aria-label="用說的">${sayMicIcon()}</button><button class="btn p">送出</button></form>`,m=>{m.querySelector('.modal').classList.add('say');
+  <form class="say-i"><input id="sayIn" autocomplete="off" enterkeyhint="send" aria-label="跟秘書長說行程或任務" placeholder="行程或任務都可以說"><button type="button" class="btn" id="sayMic" aria-label="用說的">${sayMicIcon()}</button><button class="btn p">送出</button></form>`,m=>{m.querySelector('.modal').classList.add('say');
     m.querySelector('[data-x=c]').onclick=()=>{sayStop();closeModal()};m.querySelector('#sayMic').onclick=sayMic;
     m.querySelector('form').onsubmit=e=>{e.preventDefault();sayStop();const i=$('#sayIn');const t=i.value;i.value='';saySend(t)}});
   sayDraw();sayTip();SAY.drafts.forEach(sayCheck);sayVer();if(mic)sayMic();else $('#sayIn').focus()}
 function sayMicIcon(){return`<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>`}
 /* 首頁與秘書長辦公室的入口 */
-function sayBar(cls){if(ROLE!=='boss')return'';return`<div class="c say-bar ${cls||''}">${avatar('athena',38)}<button class="say-go" onclick="sayOpen()">有臨時行程？直接跟 ${esc(pName('athena'))} 說<span>，例如「明天下午三點跟王經理開會」</span></button><button class="btn" onclick="sayOpen(true)" aria-label="用說的">${sayMicIcon()}</button></div>`}
+function sayBar(cls){if(ROLE!=='boss')return'';return`<div class="c say-bar ${cls||''}">${avatar('athena',38)}<button class="say-go" onclick="sayOpen()">臨時行程或任務，直接跟 ${esc(pName('athena'))} 說<span>，例如「請 ${esc(pName('edu'))} 週五前交課表」</span></button><button class="btn" onclick="sayOpen(true)" aria-label="用說的">${sayMicIcon()}</button></div>`}
