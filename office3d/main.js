@@ -34,16 +34,20 @@ function create(){
   const R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});let dpr=Math.min(devicePixelRatio||1,LT?1.75:2);R.setPixelRatio(dpr);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;R.toneMapping=T.NeutralToneMapping;
   const scene=new T.Scene(),W=buildWorld(scene,{lite:LT}),light=makeLights(scene,R,W,{lite:LT}),deco=makeDecor(scene,W,{lite:LT});
   const cam=new T.PerspectiveCamera(32,16/9,.5,700),ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.09;ctl.minDistance=4;ctl.minPolarAngle=.2;ctl.maxPolarAngle=1.38;ctl.screenSpacePanning=false;ctl.rotateSpeed=.6;ctl.zoomSpeed=.8;ctl.enableZoom=false;ctl.touches={ONE:1,TWO:3};
-  let w=1,h=1,dirty=true,fly=null,walk=false,focus=null,alive=false,last=0,clock=0;
+  let w=1,h=1,dirty=true,fly=null,walk=false,focus=null,here=null,trail=null,alive=false,last=0,clock=0;
   const home=()=>{const a=w/h,f=Math.tan(cam.fov*PI/360),d=Math.max((a>1.2?34:26)/(2*f*a),(a>1.2?17:15)/f*.62);return{t:new T.Vector3(0,0,a>1.2?.5:.8),d,p:a>1.2?.84:.74,a:0}};
   const posOf=v=>new T.Vector3(v.t.x+v.d*Math.sin(v.p)*Math.sin(v.a),v.t.y+v.d*Math.cos(v.p),v.t.z+v.d*Math.sin(v.p)*Math.cos(v.a));
-  const goView=(v,ms=1100)=>{const q=posOf(v);if(!ms){cam.position.copy(q);ctl.target.copy(v.t);ctl.update();fly=null;dirty=true;return}fly={p0:cam.position.clone(),t0:ctl.target.clone(),p1:q,t1:v.t,k:0,ms};ctl.enabled=false};
-  const size=()=>{const r=el.getBoundingClientRect();if(!r.width)return;const nw=Math.round(r.width),nh=Math.round(r.height);if(nw===w&&nh===h)return;const first=w===1;w=nw;h=nh;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h>1.2?32:38;cam.updateProjectionMatrix();W.halo.uniforms.h.value=h*dpr/(2*Math.tan(cam.fov*PI/360));ctl.maxDistance=home().d*1.3;if(first)goView(home(),0);dirty=true};
+  const goView=(v,ms=1100)=>{trail=null;const q=posOf(v);if(!ms){cam.position.copy(q);ctl.target.copy(v.t);ctl.update();fly=null;dirty=true;return}fly={p0:cam.position.clone(),t0:ctl.target.clone(),p1:q,t1:v.t,k:0,ms};ctl.enabled=false};
+  /* 詳情卡佔掉一塊畫面時，把主角移到剩下的畫面中間：電腦往右、手機往上 */
+  let ox=0,oy=0;const shift=dt=>{let x=0,y=0;if(!card.hidden){const a=card.offsetWidth,b=card.offsetHeight;if(a<w*.62){x=-(a+14)/2;y=-14}else y=Math.max(0,(b-42)/2)}else if(!walk&&!here&&h<470)y=-36; // 小螢幕看全景時往下一點，最後面那排不要被按鈕蓋住
+    if(x===ox&&y===oy)return;const k=1-Math.exp(-6*dt);ox+=(x-ox)*k;oy+=(y-oy)*k;if(Math.abs(x-ox)+Math.abs(y-oy)<.4){ox=x;oy=y}look()};
+  const look=()=>{if(ox||oy)cam.setViewOffset(w,h,ox,oy,w,h);else cam.clearViewOffset();dirty=true};
+  const size=()=>{const r=el.getBoundingClientRect();if(!r.width)return;const nw=Math.round(r.width),nh=Math.round(r.height);if(nw===w&&nh===h)return;const first=w===1;w=nw;h=nh;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h>1.2?32:38;look();W.halo.uniforms.h.value=h*dpr/(2*Math.tan(cam.fov*PI/360));ctl.maxDistance=home().d*1.3;if(first)goView(home(),0);dirty=true};
   new ResizeObserver(size).observe(el);
 
   /* ---------- 人物 ---------- */
   const slots=['athena','edu','org','biz','info','fin'],P={},all=[];
-  for(const s of[...slots,'me']){const p=P[s]=makePerson(s);all.push(p);scene.add(p.root);p.work={kind:'none',list:[]}}
+  for(const s of[...slots,'me']){const p=P[s]=makePerson(s,{lite:LT});all.push(p);scene.add(p.root);p.work={kind:'none',list:[]}}
   const ring=new T.Mesh(new T.RingGeometry(.36,.44,40),new T.MeshBasicMaterial({color:'#d9a94e',transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=-PI/2;ring.position.y=.03;scene.add(ring);
   const mark=new T.Mesh(new T.RingGeometry(.16,.24,32),new T.MeshBasicMaterial({color:'#fff3d6',transparent:true,opacity:0,depthWrite:false}));mark.rotation.x=-PI/2;scene.add(mark);
   const sitDown=(p,s)=>{p.yawT=s[2];p.act=s[4];if(s[3]==='sit'){p.up=s[5]||0;p.slide={x:s[0],z:s[1],k:0,x0:p.x,z0:p.z};p.sitT=1}else p.sitT=0};
@@ -71,7 +75,7 @@ function create(){
   /* ---------- 日常對話：同一時間只有一組，一次只有一個人開口 ---------- */
   let coffee=false,brewAt=0; // 自己手上有沒有咖啡；什麼時候開始煮
   let chat=null,chatAt=rand(3,5),soloAt=rand(9,14);
-  const speak=(p,t)=>{p.say=t;p.sayT=clock+1.5+t.length*.15;bubble(p.slot)},hush=p=>{if(p.say){p.say='';bubble(p.slot)}};
+  const speak=(p,t)=>{const L=slots.map(k=>P[k]).filter(q=>q.say&&q!==p);if(L.length>=3){if(!p.chat)return;hush(L.filter(q=>!q.chat).sort((a,b)=>a.sayT-b.sayT)[0]||L[0])}p.say=t;p.sayT=clock+1.5+t.length*.15;bubble(p.slot)},hush=p=>{if(p.say){p.say='';bubble(p.slot)}};
   const roomOf=(x,z)=>Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return x>q[0]&&x<q[2]&&z>q[1]&&z<q[3]});
   /* 同事座位旁邊、看得到對方臉的空位 */
   const beside=h=>{let best=null,bs=9;const rm=roomOf(h.x,h.z);for(let i=0;i<24;i++)for(const r of[1.3,1.55,1.8]){const a=i*PI/12,x=h.x+Math.sin(a)*r,z=h.z+Math.cos(a)*r;if(!NAV.free(x,z)||roomOf(x,z)!==rm||all.some(q=>q!==h&&Math.hypot(q.x-x,q.z-z)<.8))continue;const d=h.sitT?Math.abs(Math.atan2(Math.sin(a-h.yaw),Math.cos(a-h.yaw))):.5;if(d>1.45)continue;const k=Math.max(0,d-.7)*2+Math.max(0,.5-d)+(r-1.3);if(k<bs){bs=k;best=[x,z,a+PI,'stand','idle']}}return best};
@@ -98,19 +102,30 @@ function create(){
   const tag=(cls,html,on)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.innerHTML=html;b.onclick=on;lay.append(b);return b};
   const rl={},pl={};for(const r of VO_ROOMS)rl[r.id]=tag('v3-r','',()=>openRoom(r.id));const cafeL=tag('v3-r v3-cf','喝咖啡',()=>goCafe());for(const s of slots)pl[s]=tag('v3-p','',()=>openPerson(s));
   /* 開口時名牌暫時換成對話泡泡，說完換回名字與狀態 */
-  const bubble=s=>{const e=pl[s],t=P[s].say||'';e.classList.toggle('say',!!t);let q=e.querySelector('q');if(t){if(!q){q=document.createElement('q');e.append(q)}q.textContent=t}else if(q)q.remove();e._w=e.offsetWidth;dirty=true};
-  const v=new T.Vector3();const put=(e,x,y,z,show)=>{v.set(x,y,z).project(cam);const on=show&&v.z<1&&Math.abs(v.x)<1.05&&v.y<1.05&&v.y>-1.05;if(e._on!==on){e._on=on;e.style.display=on?'':'none';if(on)e._w=e.offsetWidth}if(on){const hw=(e._w||60)/2+6,px=Math.round(clamp((v.x+1)*w/2,hw,w-hw)*10)/10,py=Math.round((1-v.y)*h*5)/10;e.style.transform=`translate(${px}px,${py}px) translate(-50%,-100%)`;e._x=px;e._y=py;e._z=v.z}};
-  const labels=()=>{const D=cam.position.distanceTo(ctl.target),near=D<16,far=D>home().d*.8;lay.classList.toggle('near',near);lay.classList.toggle('far',far);
-    for(const r of VO_ROOMS){const L=ROOM[r.id].label;put(rl[r.id],L[0],L[1],L[2],!walk&&(!near||focus===r.id))}
-    put(cafeL,4.85,1.62,-3,cafeTag());
-    const T0=slots.map(s=>{const p=P[s];put(pl[s],p.x,lerp(p.H+.22,p.H-.28,p.sit),p.z,true);return pl[s]}).filter(e=>e._on).sort((a,b)=>b._y-a._y);
-    // 兩個名牌太近時，後面那個往上讓開
-    T0.forEach((e,i)=>{let up=0;for(let j=0;j<i;j++){const o=T0[j],hw=((o._w||90)+(e._w||90))/2;if(Math.abs(o._x-e._x)<hw&&Math.abs(o._y-o._u-(e._y-up))<34)up=e._y-(o._y-o._u)+36}const top=walk?138:92;if(e._y-up<top&&e._x+(e._w||90)/2>w-250&&P[slots.find(s=>pl[s]===e)].say)up=e._y-top; // 對話泡泡不躲到右上角按鈕底下
-      e._u=up;if(up)e.style.transform=`translate(${e._x}px,${e._y-up}px) translate(-50%,-100%)`;e.style.zIndex=String(Math.round((1-e._z)*1e4))});
-    // 房間名牌被人物名牌蓋住時，先上下挪一點；挪不開才收起來（人物名牌已看得出是哪一間）
-    const near2=(a,b)=>Math.abs(a._x-b._x)<((a._w||90)+(b._w||60))/2-4;
-    for(const k in rl){const e=rl[k];if(!e._on)continue;const H=e._h||24,free=dy=>{const y=e._y+dy;return !T0.some(o=>near2(o,e)&&o._y-o._u>y-H&&y>o._y-o._u-36)&&(!dy||!Object.values(rl).some(o=>o!==e&&o._on&&near2(o,e)&&Math.abs((o._dy||0)+o._y-y)<H))};
-      const dy=[0,8,16,24,32,-8,-16,-24].find(free),hit=dy===undefined;e._dy=dy||0;if(dy)e.style.transform=`translate(${e._x}px,${e._y+dy}px) translate(-50%,-100%)`;if(e._hid!==hit){e._hid=hit;e.style.visibility=hit?'hidden':''}}};
+  const bubble=s=>{const e=pl[s],t=P[s].say||'';e.classList.toggle('say',!!t);let q=e.querySelector('q');if(t){if(!q){q=document.createElement('q');e.append(q)}q.textContent=t}else if(q)q.remove();e._m='';dirty=true};
+  /* 名牌排版：先算每個名牌原本的位置，再依「人物 → 對話泡泡 → 房間」的順序找空位。
+     按鈕、詳情卡和已經放好的名牌都要避開；真的沒位子就先收起來，全景的人物名牌和正在看的人一定會顯示。 */
+  const v=new T.Vector3(),tagAt=(e,x,y,z,show,side=1.04)=>{v.set(x,y,z).project(cam);const on=show&&v.z<1&&Math.abs(v.x)<side&&Math.abs(v.y)<1.04;if(!on){if(e._on!==false){e._on=false;e.style.display='none'}return false}
+    e._ax=(v.x+1)*w/2;e._ay=(1-v.y)*h/2;e._z=v.z;if(!e._on){e._on=true;e._ox=null;e.style.display=''}return true};
+  const moves=(X,Y,k)=>X.flatMap(x=>Y.map(y=>[x,y,Math.abs(x)*k+Math.abs(y)])).sort((a,b)=>a[2]-b[2]); // [左右移幾個自己的寬度, 上下移幾像素, 移動的代價]
+  const MP=[...moves([0,.2,-.2,.4,-.4],[0,-7,-14,-21,-28,-35,-42,-56,-70,-84,-98,-112],46),...moves([.6,-.6,.8,-.8,1,-1,1.25,-1.25],[0,-14,-28,-42,-56],46),
+      ...moves([0,.3,-.3,.6,-.6,.9,-.9,1.2,-1.2],[14,24,34,46,58,72],46).map(m=>[m[0],m[1],m[2]+30])].sort((a,b)=>a[2]-b[2]), // 往上、往旁邊；上面被按鈕擋住時才往下
+    MR=moves([0,.2,-.2,.4,-.4,.6,-.6,.8,-.8],[0,8,-8,16,-16,24,-24,34,-34,46,-46],52);
+  const boxOf=e=>e&&e.offsetWidth?[e.offsetLeft-6,e.offsetTop-6,e.offsetLeft+e.offsetWidth+6,e.offsetTop+e.offsetHeight+6]:null,over=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+  const btns=el.querySelector('.v3-btns');let mode='';
+  const labels=snap=>{const D=cam.position.distanceTo(ctl.target),near=D<16,far=D>home().d*.8;const md=(near?'n':'')+(far?'f':'')+w;if(md!==mode){mode=md;lay.classList.toggle('near',near);lay.classList.toggle('far',far)}
+    const cb=card.hidden?null:boxOf(card),used=[boxOf(btns),boxOf(acts),cb].filter(Boolean),ui=used.length,todo=[];
+    for(const s of slots){const p=P[s],e=pl[s];if(!tagAt(e,p.x,lerp(p.H+.2,p.H-.3,p.sit),p.z,true,far?1.35:1.04))continue;if(cb&&e._ax>cb[0]&&e._ax<cb[2]&&e._ay>cb[1]&&e._ay<cb[3]){e._on=false;e.style.display='none';continue} // 人被詳情卡擋住時，名牌也不要露出來
+      todo.push([e,MP,trail&&trail.p===p?-1e5:p.say?1e4-e._ay:-e._ay,far||trail&&trail.p===p,true])}
+    if(tagAt(cafeL,4.85,1.62,-3,cafeTag()))todo.push([cafeL,MR,2e4,false]);
+    for(const r of VO_ROOMS){const L=ROOM[r.id].label;if(tagAt(rl[r.id],L[0],L[1],L[2],!walk&&(!near||here===r.id)))todo.push([rl[r.id],MR,(here===r.id?3e4:4e4)-rl[r.id]._ay,false])}
+    for(const[e]of todo)if(e._m!==mode){e._w=e.offsetWidth;e._h=e.offsetHeight;e._m=mode;e._i=0}
+    todo.sort((a,b)=>a[2]-b[2]);
+    for(const[e,M,,keep,who]of todo){const hw=e._w/2,H=e._h,at=m=>{const x=clamp(e._ax+m[0]*e._w,hw+6,w-hw-6),y=clamp(e._ay+m[1],H+6,h-6);return[x,y,[x-hw-3,y-H-3,x+hw+3,y+3]]},ok=q=>!used.some(b=>over(q[2],b));
+      let i=M.findIndex(m=>ok(at(m)));if(e._i>i&&i>=0&&M[e._i][2]-M[i][2]<12&&ok(at(M[e._i])))i=e._i; // 差不多好的位置就留在原地，不要跳來跳去
+      const q=at(M[Math.max(0,i)]),hid=i<0&&(!keep||used.slice(0,ui).some(b=>over(q[2],b)));e._i=Math.max(0,i);if(e._hid!==hid){e._hid=hid;e.style.visibility=hid?'hidden':''}if(hid)continue;used.push(q[2]);
+      const tx=q[0]-e._ax,ty=q[1]-e._ay;if(e._ox==null||snap){e._ox=tx;e._oy=ty}else{e._ox+=(tx-e._ox)*.28;e._oy+=(ty-e._oy)*.28;if(Math.abs(tx-e._ox)+Math.abs(ty-e._oy)>.6)dirty=true}
+      const x=e._ax+e._ox,y=e._ay+e._oy;e._x=x;e._y=y;e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;if(who){e.style.setProperty('--px',clamp(-e._ox,14-hw,hw-14).toFixed(1)+'px');e.style.zIndex=String(Math.round((1-e._z)*1e4))}}};
   const cut=(t,n)=>{t=String(t||'');return t.length>n?t.slice(0,n)+'…':t};
 
   /* ---------- 房間裡的螢幕：畫系統真實資料 ---------- */
@@ -131,21 +146,21 @@ function create(){
   const sync=()=>{light.set(VO_EXT.tod());const g=JSON.stringify([slots.map(s=>[voWork(s),pName(s),Portraits.urls[s]]),VO_ROOMS.map(r=>[voSummary(r),voBadge(r),voTitle(r)]),today()]);if(g===sig)return;const first=!sig;sig=g;
     for(const s of slots){const k=P[s].work=voWork(s),i=k.list[0];pl[s].style.setProperty('--c',SLOT[s].color);pl[s].style.setProperty('--k',i?COLOR[k.kind]:'transparent');pl[s].innerHTML=`${avatar(s,24)}<span><b>${esc(pName(s))}</b>${i?`<small><i style="background:${COLOR[k.kind]}"></i>${esc(voShort(s))}</small>`:''}</span>`;pl[s].title=i?i.tag+'：'+i.text:'';bubble(s);pl[s].setAttribute('aria-label',pName(s)+(i?'，'+i.tag+'：'+i.text:''))}
     for(const r of VO_ROOMS){const b=voBadge(r);rl[r.id].innerHTML=`<i style="background:${r.accent}"></i><span>${esc(r.id==='my-office'?voTitle(r):r.name)}<em>${esc(r.en)}</em></span>${b?`<span class="vo-bd">${b}</span>`:''}`}
-    W.screens.forEach(draw);if(first){start();setLook((Prefs.get('_prefs')||{}).voMe||(Prefs.get(SELF)||{}).look3d)}if(focus)info(focus);requestAnimationFrame(()=>{for(const s of slots)pl[s]._w=pl[s].offsetWidth;for(const k in rl){rl[k]._w=rl[k].offsetWidth;rl[k]._h=rl[k].offsetHeight}dirty=true});dirty=true};
-  document.fonts&&document.fonts.ready.then(()=>{W.screens.forEach(draw);dirty=true});
+    W.screens.forEach(draw);if(first){start();setLook((Prefs.get('_prefs')||{}).voMe||(Prefs.get(SELF)||{}).look3d)}if(focus)info(focus);for(const e of[...Object.values(pl),...Object.values(rl)])e._m='';dirty=true};
+  document.fonts&&document.fonts.ready.then(()=>{W.screens.forEach(draw);mode='';dirty=true});
 
   /* ---------- 房間卡 ---------- */
-  const info=id=>{const r=VO_ROOM[id];focus=id;const k=r.slot?P[r.slot].work:null,st=r.slot?voStatus(r.slot):null,{ok}=voActs(r);
-    card.innerHTML=`<div class="v3-ch">${r.slot||(r.id==='my-office'&&Portraits.urls[SELF])?voHead(r,38):`<i style="background:${r.accent}"></i>`}<div class="grow"><b>${esc(voTitle(r))}</b><small>${esc((r.slot?r.name+'・':'')+r.en)}</small></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}<button class="v3-x" aria-label="關閉">✕</button></div>`+
+  const info=id=>{const r=VO_ROOM[id];focus=here=id;const k=r.slot?P[r.slot].work:null,st=r.slot?voStatus(r.slot):null,{ok}=voActs(r);
+    card.innerHTML=`<div class="v3-ch">${r.slot||(r.id==='my-office'&&Portraits.urls[SELF])?voHead(r,38):`<i style="background:${r.accent}"></i>`}<div class="grow"><b>${esc(voTitle(r))}</b><small>${r.slot?`<span>${esc(r.name)}</span>`:''}<span>${esc(r.en)}</span></small></div>${st?`<span class="vo-st ${st[0]}">${esc(st[1])}</span>`:''}<button class="v3-x" aria-label="關閉">✕</button></div>`+
       (k&&k.list.length?`<ul>${k.list.slice(0,4).map(i=>`<li><span style="color:${COLOR[i.kind]}">${esc(i.tag)}</span>${esc(i.text)}</li>`).join('')}</ul>`:`<p>${voSummary(r).map(esc).join('<br>')}</p>`)+
       `<div class="v3-ca">${ok.slice(0,3).map((a,i)=>`<button class="btn sm" data-i="${i}">${esc(a[0].replace('（3D）',''))}</button>`).join('')}<button class="btn sm pri" data-i="more">全部功能</button></div>`;
-    card.hidden=false;card.querySelector('.v3-x').onclick=()=>{close();if(!walk)goView(home())};card.querySelectorAll('.v3-ca button').forEach(b=>b.onclick=()=>{if(b.dataset.i==='more')voOpen(id);else{const[,ro,tk,tv]=ok[+b.dataset.i];voGo(ro,tk,tv)}});dirty=true};
-  const close=()=>{focus=null;card.hidden=true;dirty=true};
-  const openRoom=id=>{info(id);if(walk)return;const[x,y,z,d]=ROOM[id].view;goView({t:new T.Vector3(x,y,z+(w/h<1.2?.6:0)),d:d*(w/h>1.2?1:1.25),p:.88,a:x*-.018})};
-  const openPerson=s=>{const p=P[s],r=VO_ROOMS.find(r=>r.slot===s);info(r.id);if(!walk)goView({t:new T.Vector3(p.x,1,p.z),d:w/h>1.2?7.5:9,p:1,a:clamp(p.sit>.5?Math.sin(p.yaw)*.75:0,-.9,.9)});if(motion()&&!p.chat&&!p.path&&!p.slide){speak(p,Talk.hello(X.tod));if(p.act!=='type'&&p.act!=='wave'){p.keep=p.act;p.act='wave';p.greet=clock+2.2}}};
+    card.hidden=false;card.querySelector('.v3-x').onclick=()=>{close();if(!walk){here=null;goView(home())}};card.querySelectorAll('.v3-ca button').forEach(b=>b.onclick=()=>{if(b.dataset.i==='more')voOpen(id);else{const[,ro,tk,tv]=ok[+b.dataset.i];voGo(ro,tk,tv)}});dirty=true};
+  const close=()=>{focus=null;trail=null;card.hidden=true;dirty=true};
+  const openRoom=id=>{info(id);if(walk)return;const[x,y,z,d]=ROOM[id].view;goView({t:new T.Vector3(x,y,z+(w/h<1.2?.6:0)),d:d*(w/h>1.2?1.1:1.3),p:.88,a:x*-.018})};
+  const openPerson=s=>{const p=P[s],r=VO_ROOMS.find(r=>r.slot===s);info(r.id);if(!walk)goView({t:new T.Vector3(p.x,1,p.z),d:w/h>1.2?8:9.4,p:1,a:clamp(p.sit>.5?Math.sin(p.yaw)*.75:0,-.9,.9)});if(!walk)trail={p,x:p.x,z:p.z};if(motion()&&!p.chat&&!p.path&&!p.slide){speak(p,Talk.hello(X.tod));if(p.act!=='type'&&p.act!=='wave'){p.keep=p.act;p.act='wave';p.greet=clock+2.2}}};
 
   /* ---------- 自己的角色 ---------- */
-  let me=P.me;const LK=['me','me2','me3'];const setLook=(k,keep)=>{if(!LK.includes(k)||me.look0===k)return;const n=makePerson(k);n.slot='me';n.look0=k;scene.remove(me.root);scene.add(n.root);all[all.indexOf(me)]=n;n.work=me.work;n.set(me.x,me.z,me.yaw);n.sit=n.sitT=me.sitT;n.act=me.act;n.spot=me.spot;n.up=me.up;n.sip=me.sip-me.t+n.t;P.me=me=n;me.pose(.03);deco.hat(me);dirty=true;if(keep)Prefs.put('_prefs',{...(Prefs.get('_prefs')||{}),voMe:k}).catch(()=>{})};me.look0='me';
+  let me=P.me;const LK=['me','me2','me3'];const setLook=(k,keep)=>{if(!LK.includes(k)||me.look0===k)return;const n=makePerson(k,{lite:LT});n.slot='me';n.look0=k;scene.remove(me.root);me.free();scene.add(n.root);all[all.indexOf(me)]=n;n.work=me.work;n.set(me.x,me.z,me.yaw);n.sit=n.sitT=me.sitT;n.act=me.act;n.spot=me.spot;n.up=me.up;n.sip=me.sip-me.t+n.t;P.me=me=n;me.pose(.03);deco.hat(me);dirty=true;if(keep)Prefs.put('_prefs',{...(Prefs.get('_prefs')||{}),voMe:k}).catch(()=>{})};me.look0='me';
   /* 自己的角色換動作；live：關掉「人物動態」時，還要繼續畫到什麼時候 */
   let live=0;const meAct=a=>{me.act=a;live=clock+4.5;dirty=true},hold=()=>coffee?'cup':'idle',cell=(x,z)=>{const a=NAV.nearest(x,z);return[NAV.x0+(a[0]+.5)*NAV.s,NAV.z0+(a[1]+.5)*NAV.s]};
   const rise=then=>{me.sitT=0;const f=cell(me.x,me.z);me.slide={x:f[0],z:f[1],k:0,x0:me.x,z0:me.z,then}};
@@ -169,41 +184,43 @@ function create(){
   /* 可以坐的椅子上放一個小圓圈；離自己太遠、有人坐、幕僚自己的座位不放 */
   const rg=(a,b,c)=>{const g=new T.RingGeometry(a,b,26),k=new T.Color(c);g.setAttribute('color',new T.Float32BufferAttribute(Array.from({length:g.attributes.position.count},()=>[k.r,k.g,k.b]).flat(),3));return g}; // 白圈外面加一圈金邊，淺色和深色椅子上都看得到
   const dots=new T.InstancedMesh(T.mergeGeometries([rg(.065,.105,'#fffaf0'),rg(.105,.128,'#b98427')]),new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.95,depthWrite:false}),SEATS.length);dots.frustumCulled=false;dots.renderOrder=5;scene.add(dots);let hot=null;
-  const can=q=>walk?Math.hypot(q[0]-me.x,q[1]-me.z)<7:q.room===focus,_m=new T.Matrix4(),_q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-PI/2),_p=new T.Vector3(),_s=new T.Vector3();
+  const can=q=>walk?Math.hypot(q[0]-me.x,q[1]-me.z)<7:q.room===here,_m=new T.Matrix4(),_q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-PI/2),_p=new T.Vector3(),_s=new T.Vector3();
   const dot=()=>SEATS.forEach((q,i)=>{const k=can(q)&&!q.own&&!q.shut&&!full(q)&&!onIt(q)?(walk?1:1.3)*(hot===q?1.6:1):0;dots.setMatrixAt(i,_m.compose(_p.set(q[0],q.h+.03,q[1]),_q,_s.setScalar(k)));dots.instanceMatrix.needsUpdate=true});
-  const cafeTag=()=>!coffee&&!brewAt&&(walk?Math.hypot(BREW[0]-me.x,BREW[1]-me.z)<8:focus==='lounge');
+  const cafeTag=()=>!coffee&&!brewAt&&(walk?Math.hypot(BREW[0]-me.x,BREW[1]-me.z)<8:here==='lounge');
   /* 畫面上這個點是哪一張椅子（或咖啡機） */
   const seatAt=(x,y)=>{let hit=null,bd=1e9;const f=.42*h/(2*Math.tan(cam.fov*PI/360)),chk=(q,X0,Y0,Z0)=>{v.set(X0,Y0,Z0);const d=cam.position.distanceTo(v);v.project(cam);if(v.z>1)return;const e=Math.hypot((v.x+1)*w/2-x,(1-v.y)*h/2-y);if(e<Math.max(LT?20:13,f/d)&&e<bd){bd=e;hit=q}};
-    for(const q of SEATS)if(can(q)||onIt(q))chk(q,q[0],q.h+.06,q[1]);if(walk||focus==='lounge')chk('cafe',4.85,1.22,-2.95);return hit};
-  cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)return;const b=cv.getBoundingClientRect(),q=walk||focus?seatAt(e.clientX-b.left,e.clientY-b.top):null;if(q!==hot){hot=q;cv.style.cursor=q?'pointer':'';dirty=true}});
+    for(const q of SEATS)if(can(q)||onIt(q))chk(q,q[0],q.h+.06,q[1]);if(walk||here==='lounge')chk('cafe',4.85,1.22,-2.95);return hit};
+  cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)return;const b=cv.getBoundingClientRect(),q=walk||here?seatAt(e.clientX-b.left,e.clientY-b.top):null;if(q!==hot){hot=q;cv.style.cursor=q?'pointer':'';dirty=true}});
 
-  const setWalk=(on,keep)=>{walk=on;close();const b=el.querySelector('[data-a=walk]');b.classList.toggle('on',on);b.textContent=on?'離開走動':'走進去';el.querySelector('[data-a=look]').hidden=!on;ctl.minAzimuthAngle=-Infinity;ctl.maxAzimuthAngle=Infinity;
+  let zone='';const setWalk=(on,keep)=>{walk=on;close();here=null;zone=on?roomOf(me.x,me.z)||'':''; // 記住現在這一間，走到別間才開詳情卡
+    const b=el.querySelector('[data-a=walk]');b.classList.toggle('on',on);b.textContent=on?'離開走動':'走進去';el.querySelector('[data-a=look]').hidden=!on;ctl.minAzimuthAngle=-Infinity;ctl.maxAzimuthAngle=Infinity;
     close2=false;if(on){if(!keep&&onIt(MINE))meGo(-4.1,-4.6);goView({t:new T.Vector3(me.x,1.25,me.z),d:7.5,p:1.02,a:0});say(LT?'點地板走過去，點椅子坐下，兩指可轉動視角':'點地板或按方向鍵走動，點椅子坐下，拖曳可轉動視角')}else goView(home());bar()};
   const keys={};cv.addEventListener('keydown',e=>{const k={ArrowUp:'u',w:'u',ArrowDown:'d',s:'d',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'}[e.key];if(k&&walk){keys[k]=1;e.preventDefault()}});addEventListener('keyup',e=>{const k={ArrowUp:'u',w:'u',ArrowDown:'d',s:'d',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'}[e.key];if(k)keys[k]=0});cv.addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
   const drive=()=>{const x=(keys.r?1:0)-(keys.l?1:0),y=(keys.d?1:0)-(keys.u?1:0);if(!x&&!y){if(me.keyed){me.keyed=false;me.path=null}return}if(me.sitT)return stand();if(me.slide)return;if(brewAt||me.spot){brewAt=0;me.spot=null;bar()}const a=Math.atan2(cam.position.x-ctl.target.x,cam.position.z-ctl.target.z),l=Math.hypot(x,y),dx=(x*Math.cos(a)+y*Math.sin(a))/l,dz=(-x*Math.sin(a)+y*Math.cos(a))/l;
     for(const t of[0,.5,-.5,1,-1]){const qx=dx*Math.cos(t)-dz*Math.sin(t),qz=dx*Math.sin(t)+dz*Math.cos(t);if(NAV.free(me.x+qx*.3,me.z+qz*.3)&&NAV.free(me.x+qx*.55,me.z+qz*.55)){me.max=1.9;me.keyed=true;me.act=hold();me.path=[[me.x,me.z],[me.x+qx*1.2,me.z+qz*1.2]];me.pi=1;me.done=null;return}}me.path=null};
-  let zone='';const zones=()=>{const r=Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return me.x>q[0]&&me.x<q[2]&&me.z>q[1]&&me.z<q[3]})||'';if(r!==zone){zone=r;if(r)info(r);else close()}};
+  const zones=()=>{const r=roomOf(me.x,me.z)||'';if(r!==zone){zone=r;if(r)info(r);else close()}};
 
   /* ---------- 點擊 ---------- */
   let dn=null;const ray=new T.Raycaster(),fl=new T.Plane(new T.Vector3(0,1,0),0),nd=new T.Vector2();
   cv.addEventListener('pointerdown',e=>{ctl.enableZoom=true;dn=dn?null:{x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId};cv.focus({preventScroll:true})});el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')ctl.enableZoom=false});
   addEventListener('pointerup',e=>{const d=dn;if(!d||e.pointerId!==d.id){dn=null;return}dn=null;if(e.target!==cv||Math.hypot(e.clientX-d.x,e.clientY-d.y)>7||performance.now()-d.t>500)return;tap(e.clientX,e.clientY)});
   const tap=(cx,cy)=>{const b=cv.getBoundingClientRect(),x=cx-b.left,y=cy-b.top;let hit=null,bd=1e9;for(const s of slots){const p=P[s];v.set(p.x,p.H*(.55-.12*p.sit),p.z);const dist=cam.position.distanceTo(v);v.project(cam);const px=(v.x+1)*w/2,py=(1-v.y)*h/2,r=Math.max(16,.62*h/(2*Math.tan(cam.fov*PI/360))/dist),q=Math.hypot(px-x,(py-y)*.6);if(q<r&&q<bd){bd=q;hit=s}}if(hit)return openPerson(hit);const q=seatAt(x,y);if(q)return q==='cafe'?goCafe():sitOn(q);
-    ray.setFromCamera(nd.set(x/w*2-1,1-y/h*2),cam);const o=ray.ray.intersectPlane(fl,v);if(!o)return;const X0=o.x,Z0=o.z,r=Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return X0>q[0]&&X0<q[2]&&Z0>q[1]-.6&&Z0<q[3]});if(!walk&&r&&r!==focus)return openRoom(r);if(X0>BOUND[0]&&X0<BOUND[2]&&Z0>BOUND[1]&&Z0<BOUND[3])meGo(X0,Z0)};
-  el.querySelector('.v3-btns').onclick=e=>{const a=e.target.dataset.a;if(a==='walk')setWalk(!walk);else if(a==='look')setLook(LK[(LK.indexOf(me.look0)+1)%LK.length],true);else if(a==='home'){if(walk)setWalk(false);else{close();goView(home())}}else if(a){const d=cam.position.clone().sub(ctl.target),k=clamp(d.length()*(a==='in'?.72:1.38),ctl.minDistance,ctl.maxDistance);d.setLength(k);fly={p0:cam.position.clone(),t0:ctl.target.clone(),p1:ctl.target.clone().add(d),t1:ctl.target.clone(),k:0,ms:350}}};
+    ray.setFromCamera(nd.set(x/w*2-1,1-y/h*2),cam);const o=ray.ray.intersectPlane(fl,v);if(!o)return;const X0=o.x,Z0=o.z,r=Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return X0>q[0]&&X0<q[2]&&Z0>q[1]-.6&&Z0<q[3]});if(!walk&&r&&r!==here)return openRoom(r);close();if(X0>BOUND[0]&&X0<BOUND[2]&&Z0>BOUND[1]&&Z0<BOUND[3])meGo(X0,Z0)};
+  el.querySelector('.v3-btns').onclick=e=>{const a=e.target.dataset.a;if(a==='walk')setWalk(!walk);else if(a==='look')setLook(LK[(LK.indexOf(me.look0)+1)%LK.length],true);else if(a==='home'){if(walk)setWalk(false);else{close();here=null;goView(home())}}else if(a){const d=cam.position.clone().sub(ctl.target),k=clamp(d.length()*(a==='in'?.72:1.38),ctl.minDistance,ctl.maxDistance);d.setLength(k);fly={p0:cam.position.clone(),t0:ctl.target.clone(),p1:ctl.target.clone().add(d),t1:ctl.target.clone(),k:0,ms:350}}};
   let hintT=0;const say=(t,ms=5200)=>{hint.textContent=t;hint.classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>hint.classList.remove('on'),ms)};
-  ctl.addEventListener('change',()=>dirty=true);
+  ctl.addEventListener('change',()=>dirty=true);ctl.addEventListener('start',()=>trail=null);
 
   /* ---------- 每一格 ---------- */
   let slow=0,cnt=0,acc=0,eco=0;const _d=new T.Vector3();
   const update=dt=>{clock+=dt;direct(dt);talk();if(walk)drive();cafe();slides(dt);for(const p of all){p.step(dt,all);p.pose(dt)}W.tick(clock);if(walk)zones();if(mark.material.opacity>0)mark.material.opacity=Math.max(0,mark.material.opacity-dt*(me.path?.25:1.6))};
   const step=(dt,mv)=>{
-    if(light.tick(dt))dirty=true;if(VO_EXT.tod()!==X.tod){X.tod=VO_EXT.tod();light.set(X.tod)}
+    shift(dt);    if(light.tick(dt))dirty=true;if(VO_EXT.tod()!==X.tod){X.tod=VO_EXT.tod();light.set(X.tod)}
     const mx=me.x,mz=me.z;if(mv){update(dt);dirty=true}else{if(X.mv!==false)settle();clock+=dt;if(walk)drive();cafe();if(me.path||me.slide||me.sit!==me.sitT||clock<live){slides(dt);me.step(dt,all);me.pose(dt);if(walk)zones();dirty=true}}X.mv=mv;
     if(walk&&!fly&&(me.x!==mx||me.z!==mz)){_d.set(me.x-ctl.target.x,0,me.z-ctl.target.z).multiplyScalar(1-Math.exp(-6*dt));ctl.target.add(_d);cam.position.add(_d);dirty=true}
+    if(trail){_d.set(trail.p.x-trail.x,0,trail.p.z-trail.z);trail.x=trail.p.x;trail.z=trail.p.z;if(_d.x||_d.z){for(const q of fly?[fly.p0,fly.p1,fly.t0,fly.t1]:[cam.position,ctl.target])q.add(_d);dirty=true}} // 點了人之後，那個人走動時鏡頭跟著走，直到使用者自己轉動畫面
     if(fly){fly.k=Math.min(1,fly.k+dt*1000/fly.ms);const e=fly.k<.5?4*fly.k**3:1-(-2*fly.k+2)**3/2;cam.position.lerpVectors(fly.p0,fly.p1,e);ctl.target.lerpVectors(fly.t0,fly.t1,e);cam.lookAt(ctl.target);dirty=true;if(fly.k>=1){fly=null;ctl.enabled=true;ctl.update()}}
     else{ctl.update();const t=ctl.target,cx=clamp(t.x,BOUND[0],BOUND[2])-t.x,cz=clamp(t.z,BOUND[1],BOUND[3])-t.z;if(cx||cz){t.x+=cx;t.z+=cz;cam.position.x+=cx;cam.position.z+=cz}}};
-  const paintNow=()=>{dirty=false;ring.position.set(me.x,.03,me.z);ring.visible=(walk||!!me.path)&&!me.sitT;dot();if(eco){R.shadowMap.autoUpdate=false;if(++cnt%4===0)R.shadowMap.needsUpdate=true}R.render(scene,cam);labels()};
+  const paintNow=snap=>{dirty=false;ring.position.set(me.x,.03,me.z);ring.visible=(walk||!!me.path)&&!me.sitT;dot();if(eco){R.shadowMap.autoUpdate=false;if(++cnt%4===0)R.shadowMap.needsUpdate=true}R.render(scene,cam);labels(snap)};
   const frame=now=>{if(!alive)return;requestAnimationFrame(frame);if(!el.isConnected){alive=false;return}if(document.hidden||document.querySelector('#mask')){last=now;return}
     const raw=(now-last)/1000;last=now;const dt=Math.min(.05,Math.max(0,raw)),mv=motion();
     step(dt,mv);
@@ -212,9 +229,9 @@ function create(){
     acc+=raw;if(++slow===45){const f=acc/45;slow=0;acc=0;if(f>.042&&f<1){if(dpr>1){dpr=Math.max(1,dpr-.35);R.setPixelRatio(dpr);R.setSize(w,h,false);W.halo.uniforms.h.value=h*dpr/(2*Math.tan(cam.fov*PI/360))}else eco=1}}};
   /* 節日佈置：回到這一頁或改了設定時檢查要不要換 */
   const dress=()=>{if(deco.set(Fest.id())){for(const p of all)deco.hat(p);dirty=true}};
-  return{el,P,W,cam,deco,ctl,scene,R,NAV,ROOM,SPOT,SHARED,sync,openRoom,openPerson,meGo,setWalk,SEATS,sitOn,stand,goCafe,seatAt,full,get coffee(){return coffee},get brewing(){return brewAt>0},get me(){return me},goView,home,update,get walk(){return walk},get focus(){return focus},
+  return{el,P,W,cam,deco,ctl,scene,R,NAV,ROOM,SPOT,SHARED,sync,openRoom,openPerson,meGo,setWalk,SEATS,sitOn,stand,goCafe,seatAt,full,get coffee(){return coffee},get brewing(){return brewAt>0},get me(){return me},goView,home,update,get walk(){return walk},get focus(){return focus},get here(){return here},
     resume(){size();sync();dress();this.tod=VO_EXT.tod();dirty=true;if(!alive){alive=true;last=performance.now();requestAnimationFrame(frame)}if(!this.said){this.said=1;say(LT?'單指平移、兩指縮放與旋轉，點房間或人物看詳情':'拖曳旋轉、點一下後可用滾輪縮放，點房間或人物看詳情',7000)}},
     pause(){alive=false},
     /* 檢查用：不等真實時間，直接往前推 sec 秒再畫一格 */
-    advance(sec){for(let t=0;t<sec;t+=1/30)step(1/30,motion());paintNow()}}
+    advance(sec){for(let t=0;t<sec;t+=1/30)step(1/30,motion());paintNow(true)}}
 }
