@@ -25,12 +25,12 @@ function gcalLoadMonth(m,force){if(!gcalOn()||GC.loading[m]||(!force&&GC.months[
   const dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
   gcalCall('list',null,{from:m+'-01',to:m+'-'+pad(dim)}).then(j=>{GC.months[m]=j.events||[];GC.err='';GC.calTitle=j.cal||''}).catch(e=>{GC.err=e.message;GC.months[m]=GC.months[m]||[]}).finally(()=>{delete GC.loading[m];if(R==='cal'||R==='dash')render()})}
 function gbLoadMonth(m){if(!gbOn()||GB.loading[m]||GB.months[m])return;GB.loading[m]=true;const dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
-  gcalCall('list',null,{from:m+'-01',to:m+'-'+pad(dim),own:1},true).then(j=>{GB.months[m]=j.events||[];GB.err=''}).catch(e=>{GB.err=e.message;GB.months[m]=GB.months[m]||[]}).finally(()=>{delete GB.loading[m];if(R==='cal'||R==='dash'||R==='boss')render()})}
-/* 主管私人行事曆（公勝行事曆）：只有單位主管看得到 */
+  gcalCall('list',null,{from:m+'-01',to:m+'-'+pad(dim),own:1},true).then(j=>{GB.months[m]=j.events||[];GB.err='';if(GB.months[m].length)GB.old=!('own'in GB.months[m][0])/* 舊版程式還不會讀主管自己的行事曆 */}).catch(e=>{GB.err=e.message;GB.months[m]=GB.months[m]||[]}).finally(()=>{delete GB.loading[m];if(R==='cal'||R==='dash'||R==='boss')render()})}
+/* 公司的「公勝行事曆」（boss）與主管自己的行事曆（own）：平台上只有單位主管看得到 */
 function gbItems(from,to){const L=[];if(!gbOn())return L;
   for(let m=from.slice(0,7);m<=to.slice(0,7);m=shiftM(m,1)){gbLoadMonth(m);
     for(const e of GB.months[m]||[]){let d=e.date;const end=e.endDate||e.date;
-      while(d<=end){if(d>=from&&d<=to&&d.slice(0,7)===m)L.push({date:d,time:e.allDay?'':e.start,title:e.title,kind:'主管行程',color:'#A67D5D',go:`gcalOpen('${d}')`});d=addDays(d,1)}}}
+      while(d<=end){if(d>=from&&d<=to&&d.slice(0,7)===m)L.push({date:d,time:e.allDay?'':e.start,title:e.title,kind:'主管行程',cat:e.own?'own':'boss',color:e.own?'#2F7D6B':'#8A63A8',go:`gcalOpen('${d}')`});d=addDays(d,1)}}}
   return L}
 function gcalItems(from,to){const L=gbItems(from,to);if(!gcalOn())return L;
   for(let m=from.slice(0,7);m<=to.slice(0,7);m=shiftM(m,1)){gcalLoadMonth(m);
