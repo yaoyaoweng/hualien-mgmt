@@ -21,10 +21,10 @@ function tcSame(a,b){return a.title===b.title&&tcLap(a,b)}
 function tcFrom(){const a=tcAddMonths(TC_SINCE,-TC_MONTHS),b=tcAddMonths(today(),-12);return a>b?a:b}
 function tcLoad(force){if(ROLE!=='boss'||!gcalOn()||TCG.busy)return;const key=[gcfg().url,gbcfg().key,today()].join('|');
   if(!force&&TCG.key===key&&Date.now()-TCG.at<(TCG.err?6e5:36e5))return;
-  TCG.busy=true;const q={from:tcFrom(),to:today()};
+  TCG.busy=true;const q={from:tcFrom(),to:today(),own:1};
   Promise.allSettled([gcalCall('list',null,q),gbOn()?gcalCall('list',null,q,true):Promise.resolve({events:[]})]).then(rs=>{
     const bad=rs.find(r=>r.status==='rejected');TCG.err=bad?bad.reason.message:'';
-    const ev=rs.flatMap((r,i)=>r.status==='fulfilled'?(r.value.events||[]).map(e=>i?{...e,boss:true}:e):[]);if(!bad||ev.length)TCG.ev=ev;
+    const ev=rs.flatMap((r,i)=>r.status==='fulfilled'?(r.value.events||[]).filter(e=>!e.own||String(e.title).includes('出差')).map(e=>i?{...e,boss:true}:e)/* 自己行事曆裡的私人行程不列入，只看寫明出差的 */:[]);if(!bad||ev.length)TCG.ev=ev;
     TCG.key=key;TCG.at=Date.now()}).finally(()=>{TCG.busy=false;tcRefresh();tcTick();acTick()})}
 /* 出差請款單分頁裡有正在填的表單，只更新清單，不重畫整頁 */
 function tcRefresh(){if(R==='dash')render();else{const b=$('#tcBox');if(b)b.innerHTML=tcInner();const a=$('#acBox');if(a)a.innerHTML=acInner()}}
