@@ -156,6 +156,7 @@ function vDash(){
     <div class="wl-b"><button class="wb1" onclick="${enter[0]}">${enter[1]}</button>${lead?`<button class="wb2" onclick="TAB.boss='tasks';go('boss')">查看待辦</button>`:''}</div></div>
     <div class="wl-p">${avatar(heroSlot,128,'wl-av')}<div class="wl-pn">${esc(hp.name)}</div><div class="wl-pt">${esc(heroSlot==='athena'?(hp.title||'秘書長'):GUI[heroSlot].short)}</div></div></section>`;
   o+=voDashCard();
+  o+=sayBar('b12');
   if(typeof athenaAuditNote==='function')o+=athenaAuditNote();
   if(typeof tcCard==='function')o+=tcCard();
   if(typeof acCard==='function')o+=acCard();
@@ -263,6 +264,7 @@ function vBoss(){
   let h=personaHeadAthena()+tabs('boss',list,'tasks');
   const t=today();
   if(tab==='tasks'){
+    if(isB)h+=sayBar('say-mb');
     if(isB&&typeof gbOn==='function'&&gbOn()){const ws=today(),we=addDays(ws,6);const bi=gbItems(ws,we).sort((a,b)=>(a.date+(a.time||'00')).localeCompare(b.date+(b.time||'00')));h+=`<div class="card" style="margin-bottom:16px;--gc:#A67D5D"><h3>${avatar('athena',30)}<span class="ttl">Athena 掌握的主管行程・未來 7 天</span><span class="sp"></span><span class="mute">「${esc(gbcfg().calName)}」・只有你看得到</span></h3>${bi.length?bi.map(i=>`<div class="row" onclick="${i.go}" style="cursor:pointer"><span class="mute" style="width:84px">${fmtD(i.date)}</span><b class="tm" style="width:52px">${esc(i.time||'全天')}</b><span class="grow">${esc(i.title)}</span></div>`).join(''):`<div class="empty-s">${GB.err?'讀取失敗：'+esc(GB.err):Object.keys(GB.loading).length?'讀取中…':'未來 7 天沒有主管行程'}</div>`}</div>`}
     const f=TAB.bossF||'open';
     let ls=S.tasks.slice().sort((a,b)=>(a.status==='完成')-(b.status==='完成')||(a.due||'9').localeCompare(b.due||'9'));
