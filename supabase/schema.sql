@@ -350,6 +350,27 @@ create policy hl_templates_admin on storage.objects for all to authenticated
   with check (bucket_id = 'templates' and public.is_admin());
 
 -- ---------------------------------------------------------------------
+-- 9-2. 銀行帳號只留在使用者的裝置
+-- ---------------------------------------------------------------------
+-- 銀行帳號不進資料庫：存檔前一律拿掉（就算有人還開著舊版網頁也存不進來）
+create or replace function public.strip_acct() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if tg_table_name = 'records' then
+    if new.kind = 'claim' then new.data := new.data - 'acct'; end if;
+  elsif new.slot like 'tool%' then
+    new.data := (new.data #- '{data,head,acct}') #- '{data,settings,acct}';
+  end if;
+  return new;
+end $$;
+drop trigger if exists strip_acct on public.records;
+create trigger strip_acct before insert or update on public.records
+  for each row execute function public.strip_acct();
+drop trigger if exists strip_acct on public.user_settings;
+create trigger strip_acct before insert or update on public.user_settings
+  for each row execute function public.strip_acct();
+
+-- ---------------------------------------------------------------------
 -- 10. 權限：匿名（未登入）不能碰任何資料
 -- ---------------------------------------------------------------------
 revoke all on public.records, public.profiles, public.user_settings, public.audit_log, public.group_state, public.kind_acl from anon;
