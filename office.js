@@ -95,12 +95,17 @@ function voWork(slot){const L=[],add=(kind,tag,text)=>{if(text)L.push({kind,tag,
 function voShort(slot){const k=voWork(slot).kind;return{over:slot==='athena'?'有逾期':'逾期',back:'修改中',review:ROLE==='boss'?'等你確認':'等主管',busy:'處理中',routine:'例行'}[k]||''}
 /* 3D 版：選了才下載（約 650 KB），載不到或裝置不支援就留在高清全景 */
 const Vo3={m:null,bad:false,
-  can(){if(this._c==null){try{this._c=!!document.createElement('canvas').getContext('webgl2')}catch(e){this._c=false}}return this._c&&!this.bad},
-  on(){return(Prefs.get('_prefs')||{}).voView==='3d'&&this.can()},
+  can(){if(this._c==null){try{this._c=!!document.createElement('canvas').getContext('webgl2')}catch(e){this._c=false}}return this._c},
+  on(){return(Prefs.get('_prefs')||{}).voView==='3d'&&this.can()&&!this.bad},
+  /* 3D 的檔案都用同一個版本號載入，改版後不會拿到舊檔；對照表一次涵蓋全部檔案，同一支程式才不會被載成兩份。
+     檔案裡的 import 不要自己加 ?v=。瀏覽器不支援對照表時照原網址載入。 */
+  load(){if(!this.map&&window.HTMLScriptElement&&HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap')){this.map=true;const b=new URL('office3d/',document.baseURI).href,s=document.createElement('script');s.type='importmap';
+      s.textContent=JSON.stringify({imports:Object.fromEntries(['main','world','people','decor','light','talk','three.office.min'].map(f=>[b+f+'.js',b+f+'.js?v='+VER]))});document.head.append(s)}
+    return import('./office3d/main.js')},
   /* 從哪裡點「喝杯咖啡」都會到 3D 版，自己的角色走去咖啡吧 */
-  async cafe(){closeModal();if(R==='office'&&this.on()&&this.x)return this.x.goCafe();this.todo=1;if(R!=='office')go('office');if(!this.on())await setPref({voView:'3d'})},
-  async mount(){const s=$('#vo3');if(!s)return;try{this.m=this.m||await import('./office3d/main.js');const now=$('#vo3');if(now){this.x=this.m.mount(now);if(this.todo){this.todo=0;this.x.goCafe()}}}
-    catch(e){console.warn('3D 版載入失敗，改用高清全景',e);this.bad=true;if(R==='office'){toast('這台裝置開不了 3D 版，已改用高清全景');render()}}}};
+  async cafe(){closeModal();this.bad=false;if(R==='office'&&this.on()&&this.x)return this.x.goCafe();this.todo=1;if(R!=='office')go('office');if(!this.on())await setPref({voView:'3d'})},
+  async mount(){const s=$('#vo3');if(!s)return;try{this.m=this.m||await this.load();const now=$('#vo3');if(now){this.x=this.m.mount(now);if(this.todo){this.todo=0;this.x.goCafe()}}}
+    catch(e){console.warn('3D 版載入失敗，改用高清全景',e);this.bad=true;if(R==='office'){toast('3D 版這次沒有開成功，先顯示高清全景。可以再按「3D 互動」試一次（'+String(e&&e.message||e).slice(0,60)+'）');render()}}}};
 function voBadge(r){if(!r.slot||!voLead())return 0;const k=voTasks(r.slot);return r.slot==='athena'?(ROLE==='boss'?k.review:0)+k.overdue:k.overdue+k.back}
 function voHonor(){const m=ym();const hm=S.biz.months[m]?m:shiftM(m,-1);const hb=S.biz.months[hm];
   if(!hb||!((hb.strong||[])[0]?.dept||(hb.elite||[])[0]?.name))return[`${+hm.slice(5)} 月榮耀榜尚未公布`];
@@ -191,7 +196,7 @@ function vOffice(){const t=today(),pf=Prefs.get('_prefs')||{},tod=VO_EXT.tod(),w
   <div class="vo-top"><div><div class="en-k">Hualien Team Virtual Office</div><h2 class="vo-h">花蓮業務中心・虛擬辦公室</h2></div><span class="sp"></span>
     <div class="vo-env"><span id="voClock">${esc(voNow())}</span><span class="tag" id="voTodTag">${VO_TOD[tod]}</span>${wx?`<span class="tag">${esc(wx.text)}</span>`:''}${fs?`<span class="tag">${esc(fs.name)}</span>`:''}</div>
     <button class="btn" onclick="voToggle()">${I('grid',16)}切換到工作模式</button></div>
-  <div class="vo-ctl">${Vo3.can()?`<div class="vo-seg" role="group" aria-label="顯示方式">${[['hd','高清全景'],['3d','3D 互動']].map(([k,l])=>`<button class="${d3===(k==='3d')?'on':''}" aria-pressed="${d3===(k==='3d')}" onclick="setPref({voView:'${k}'})">${l}</button>`).join('')}</div>`:''}<div class="vo-seg vo-pn" role="group" aria-label="窗外時段">${[['','自動'],...VO_PERIODS].map(([k,l])=>`<button class="${cur===k?'on':''}" aria-pressed="${cur===k}" onclick="setPref({voTod:'${k}'})">${l}</button>`).join('')}</div>
+  <div class="vo-ctl">${Vo3.can()?`<div class="vo-seg" role="group" aria-label="顯示方式">${[['hd','高清全景'],['3d','3D 互動']].map(([k,l])=>`<button class="${d3===(k==='3d')?'on':''}" aria-pressed="${d3===(k==='3d')}" onclick="Vo3.bad=false;setPref({voView:'${k}'})">${l}</button>`).join('')}</div>`:''}<div class="vo-seg vo-pn" role="group" aria-label="窗外時段">${[['','自動'],...VO_PERIODS].map(([k,l])=>`<button class="${cur===k?'on':''}" aria-pressed="${cur===k}" onclick="setPref({voTod:'${k}'})">${l}</button>`).join('')}</div>
     ${has||d3?`<div class="vo-seg vo-pn"><button class="${mo?'on':''}" aria-pressed="${mo}" onclick="setPref({voMotion:${!mo}})">人物動態${mo?'開':'關'}</button></div>`:''}${Fest.bar()}${Bgm.bar()}</div>
 ${d3?`<div class="v3-wrap"><div id="vo3" class="v3"><div class="v3-load">3D 辦公室載入中…</div></div></div>`:voStrip()+`<div id="voView">${voView()}</div>`}
   ${d3?`<p class="mute vo-tip">名牌上的狀態和房間螢幕是系統裡的真實紀錄，點房間或人物看詳細內容；走動和對話是情境動畫</p>`:''}
