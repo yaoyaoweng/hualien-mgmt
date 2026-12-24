@@ -110,15 +110,17 @@ const VoScene={el:null,actors:{},period:null,timer:null,sx:null,
       S0.occ.map(o=>`<div class="vs-occ" data-id="${o.id}" style="z-index:${o.b};left:${this.pc(o.x,S0.w)};top:${this.pc(o.y,S0.h)};width:${this.pc(o.w,S0.w)};height:${this.pc(o.h,S0.h)};background-size:${this.pc(S0.w,o.w)} ${this.pc(S0.h,o.h)};background-position:${this.pc(o.x,S0.w-o.w)} ${this.pc(o.y,S0.h-o.h)};-webkit-mask-image:url(${S0.dir}masks/${o.id}.webp);mask-image:url(${S0.dir}masks/${o.id}.webp)"></div>`).join('');
     this.el=e},
   /* 每次 render() 後把同一個場景節點放回去，人物位置與動畫不會重來 */
-  mount(){const slot=$('#voScene');if(!slot)return;if(!this.el)this.build();slot.replaceWith(this.el);
+  mount(){const slot=$('#voScene');if(!slot)return;if(!this.el)this.build();slot.replaceWith(this.el);this.wait();
     this.setPeriod(VO_EXT.tod());Fest.scene(this.el);
     const sc=$('.vo-scroll');if(sc){sc.scrollLeft=this.sx==null?(sc.scrollWidth-sc.clientWidth)/2:this.sx;sc.onscroll=()=>{this.sx=sc.scrollLeft}}
     Poses.loadAll().then(()=>this.syncActors());this.syncActors();
     if(!this.timer)this.timer=setInterval(()=>this.tick(),4500)},
+  /* 第一次進來：全景圖還沒好之前顯示「載入中」，名牌先藏起來也不能點，圖好了一起出現 */
+  wait(){const s=this.el&&this.el.parentNode;if(s&&s.classList)s.classList.toggle('vo-wait',!this.ready)},
   setPeriod(p){if(!this.el||p===this.period)return;const first=!this.period;this.period=p;this.el.dataset.period=p;
     const url=`${VO_SCENE.dir}overview-${p}.webp`,im=new Image();
     const apply=(u,native)=>{if(this.period!==p)return;const L=this.el.querySelector('.hl-light'),old=L.querySelector('.vs-bg');
-      const nu=old.cloneNode();nu.src=u;
+      const nu=old.cloneNode();nu.src=u;if(!this.ready)(nu.decode?nu.decode():Promise.resolve()).catch(()=>{}).then(()=>{this.ready=true;this.wait()});
       if(first||this.reduced())old.replaceWith(nu);else{nu.classList.add('vs-in');old.after(nu);nu.addEventListener('animationend',()=>{L.querySelectorAll('.vs-bg').forEach(x=>{if(x!==nu&&x.compareDocumentPosition(nu)&4)x.remove()});nu.classList.remove('vs-in')},{once:true})}
       // 時段圖載不到時，改用單一主圖加光色（幾何完全固定，光色為近似）
       if(native)delete L.dataset.period;else L.dataset.period=p;

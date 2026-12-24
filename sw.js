@@ -1,6 +1,8 @@
-const CACHE='hl-mgmt-v2.50.0';
+const CACHE='hl-mgmt-v2.52.0';
 const FILES=['./','./index.html','./config.js','./core.js','./backend.js','./personas.js','./cal.js','./gcal.js','./athena-say.js','./athena-task.js','./remind.js','./tripclaim.js','./evclaim.js','./mailmind.js','./cert.js','./orgclaim.js','./evdocs.js','./finrep.js','./weekly.js','./propose.js','./info2.js','./fbauto.js','./alex.js','./video.js','./daily.js','./poster.js','./privacy.html','./min.js','./office-scene.js','./festive.js','./music.js','./relax.js','./office.js','./office.css','./crew.js','./app.js','./toolsync.js','./athena-audit.js','./lib/supabase.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png','./icons/apple-touch-icon.png','./icons/favicon-64.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+/* 3D 辦公室的檔案另外存，讓離線也能開；存不到不影響更新 */
+const FILES3D=['main','world','people','decor','light','talk','three.office.min'].map(f=>'./office3d/'+f+'.js');
+self.addEventListener('install',e=>{const c=caches.open(CACHE);e.waitUntil(c.then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));e.waitUntil(c.then(c=>c.addAll(FILES3D)).catch(()=>{}))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
