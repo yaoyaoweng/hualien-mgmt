@@ -1,4 +1,4 @@
-const CACHE='hl-mgmt-v2.48.0';
+const CACHE='hl-mgmt-v2.50.0';
 const FILES=['./','./index.html','./config.js','./core.js','./backend.js','./personas.js','./cal.js','./gcal.js','./athena-say.js','./athena-task.js','./remind.js','./tripclaim.js','./evclaim.js','./mailmind.js','./cert.js','./orgclaim.js','./evdocs.js','./finrep.js','./weekly.js','./propose.js','./info2.js','./fbauto.js','./alex.js','./video.js','./daily.js','./poster.js','./privacy.html','./min.js','./office-scene.js','./festive.js','./music.js','./relax.js','./office.js','./office.css','./crew.js','./app.js','./toolsync.js','./athena-audit.js','./lib/supabase.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png','./icons/apple-touch-icon.png','./icons/favicon-64.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
