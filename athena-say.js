@@ -87,9 +87,9 @@ function saySplit(text){const T=new RegExp(SAY_T),out=[];for(const p of String(t
 const SAY={owner:null,msgs:[],drafts:[],cache:{},ver:0,verErr:'',rec:null};
 function sayReset(){sayStop();Object.assign(SAY,{msgs:[],drafts:[],cache:{},ver:0,verErr:''})}
 async function sayEvents(from,to,force){const k=from+to,c=SAY.cache[k];if(!force&&c&&Date.now()-c.at<6e4)return c.v;
-  const L=[],miss=[],q={from:addDays(from,-1),to};const seen=new Set();const add=x=>{const id=[x.title,x.date,x.start].join('|');if(!seen.has(id)){seen.add(id);L.push(x)}};
+  const L=[],miss=[],q={from:addDays(from,-1),to,own:1};const seen=new Set();const add=x=>{const id=[x.title,x.date,x.start].join('|');if(!seen.has(id)){seen.add(id);L.push(x)}};
   const rs=await Promise.allSettled([gbOn()?gcalCall('list',null,q,true):Promise.reject(new Error('off')),gcalOn()?gcalCall('list',null,q):Promise.reject(new Error('off'))]);
-  rs.forEach((r,i)=>{if(r.status==='rejected'){miss.push(i?'團隊行事曆':'主管行事曆');return}for(const e of r.value.events||[])if(!e.hl)add({title:e.title,date:e.date,endDate:e.endDate||e.date,start:e.allDay?'':e.start,end:e.allDay?'':e.end,src:i?'團隊':'主管'})});
+  rs.forEach((r,i)=>{if(r.status==='rejected'){miss.push(i?'團隊行事曆':'主管行事曆');return}for(const e of r.value.events||[])if(!e.hl)add({title:e.title,date:e.date,endDate:e.endDate||e.date,start:e.allDay?'':e.start,end:e.allDay?'':e.end,src:i?'團隊':e.own?'我的':'公司'})});
   const plat=(d,t,title,src)=>{const x=gcalTime(t);add({title,date:d,endDate:x&&x.e<=x.s?addDays(d,1):d,start:x?x.s:'',end:x?x.e:'',src})};
   for(const x of S.edu.courses)if(x.date>=from&&x.date<=to&&x.status!=='已取消'&&!calHolidays()[x.date]&&x.topic)plat(x.date,x.time,x.topic,'課程');
   for(const x of S.event.events)if(x.date>=from&&x.date<=to)plat(x.date,x.time,x.title,'活動');
@@ -127,7 +127,7 @@ function sayLink(d){const f=x=>x.replace(/[-:]/g,'');const t=d.allDay?f(d.date)+
 function sayBad(d){return!d.title.trim()?'請填行程名稱':!d.date?'請選日期':!d.allDay&&(!d.start||!d.end)?'請填開始和結束時間':d.allDay&&d.endDate<d.date?'結束日期比開始早':''}
 function sayAfter(d){SAY.cache={};for(let m=d.date.slice(0,7);m<=d.endDate.slice(0,7);m=shiftM(m,1))delete GB.months[m];if(typeof TCG!=='undefined')TCG.at=0;if(['dash','cal','boss'].includes(R)&&!(R==='boss'&&TAB.boss&&TAB.boss!=='tasks'))render()}
 async function sayOK(id){const d=SAY.drafts.find(x=>x.id===id);if(!d||ROLE!=='boss'||d.busy)return;const bad=sayBad(d);if(bad){toast(bad);return}
-  if(SAY.ver<2){window.open(sayLink(d),'_blank','noopener');SAY.drafts=SAY.drafts.filter(x=>x!==d);sayMsg('ath',`已打開 Google 行事曆，請在那邊按「儲存」：${esc(sayWhen(d))}「${esc(d.title)}」。`);SAY.cache={};sayDraw();return}
+  if(SAY.ver<GCAL_SV){window.open(sayLink(d),'_blank','noopener');SAY.drafts=SAY.drafts.filter(x=>x!==d);sayMsg('ath',`已打開 Google 行事曆，請在那邊按「儲存」：${esc(sayWhen(d))}「${esc(d.title)}」。`);SAY.cache={};sayDraw();return}
   d.busy=true;sayFoot(d);
   try{const j=await gcalCall('bossAdd',{rid:d.id,title:d.title.trim(),date:d.date,endDate:d.endDate,start:d.allDay?'':d.start,end:d.allDay?'':d.end,loc:d.loc.trim()},null,true);
     SAY.drafts=SAY.drafts.filter(x=>x!==d);sayMsg('ath',`排好了：${esc(sayWhen(d))}「${esc(d.title)}」${d.loc?'，'+esc(d.loc):''}。<div><button class="btn sm" onclick="sayUndo(this,'${esc(String(j.id)).replace(/[^\w@.\-]/g,'')}','${d.date}','${d.endDate}')">取消這個行程</button></div>`);sayDraw();sayAfter(d)}
@@ -151,7 +151,7 @@ function sayFootHTML(d){let h='';const bad=sayBad(d);const ck=d.chk;const clash=
     const o=ck.list.filter(e=>!clash.includes(e));if(o.length)h+=`<div class="say-o"><span class="mute">${clash.length?'':'沒有撞期。'}當天還有：</span>${o.slice(0,6).map(sayEvLine).join('')}${o.length>6?`<span class="mute">另外 ${o.length-6} 項</span>`:''}</div>`;else if(!clash.length&&!ck.miss.length)h+='<div class="mute">沒有撞期，當天沒有其他行程。</div>';
     if(ck.miss.length)h+=`<div class="warn-t" style="font-size:13px">讀不到${ck.miss.join('、')}，沒辦法完整確認有沒有撞期。</div>`}
   if(d.err)h+=`<div class="warn-t">${esc(d.err)}</div>`;
-  const lab=d.busy?'排進去中…':!SAY.ver?'準備中…':(clash.length?'撞期，還是要排':SAY.ver<2?'到 Google 行事曆儲存':'排進行事曆');
+  const lab=d.busy?'排進去中…':!SAY.ver?'準備中…':(clash.length?'撞期，還是要排':SAY.ver<GCAL_SV?'到 Google 行事曆儲存':'排進行事曆');
   return h+`<div class="say-b"><button class="btn" onclick="sayDrop('${d.id}')"${d.busy?' disabled':''}>不排了</button><button class="btn ${clash.length?'warn-b':'p'}" onclick="sayOK('${d.id}')"${d.busy||!SAY.ver||bad?' disabled':''}>${lab}</button></div>${bad?`<div class="mute" style="text-align:right">${bad}</div>`:''}`}
 function sayFoot(d){const c=document.getElementById('say_'+d.id);if(c)c.querySelector('.say-f').innerHTML=sayFootHTML(d)}
 function sayCard1(d){const f=(k,t,l)=>`<label><span>${l}</span><input data-f="${k}" type="${t}" value="${esc(d[k])}" on${t==='text'?'input':'change'}="saySet('${d.id}','${k}',this.value)"></label>`;
@@ -163,7 +163,7 @@ function sayDraw(){const b=$('#sayLog');if(!b)return;const av=avatar('athena',28
     +SAY.msgs.map(m=>m.who==='me'?`<div class="say-m mine"><div>${m.html}</div></div>`:`<div class="say-m">${av}<div>${m.html}</div></div>`).join('')+SAY.drafts.map(sayCard1).join('');
   b.scrollTop=b.scrollHeight}
 function sayTip(){const t=$('#sayTip');if(!t)return;
-  t.innerHTML=!gbOn()?`還沒連結主管行事曆，確認後會打開 Google 行事曆讓你按儲存。<a onclick="gcalSetup()">連結主管行事曆</a>`:SAY.verErr?`行事曆連不上（${esc(SAY.verErr)}），確認後會改成打開 Google 行事曆讓你按儲存。`:SAY.ver===1?`更新行事曆程式後才能直接排進去，現在會打開 Google 行事曆讓你按儲存。<a onclick="gcalUpdate()">怎麼更新</a>`:`會排進「${esc(gbcfg().calName)}」，只有你看得到。`}
+  t.innerHTML=!gbOn()?`還沒連結主管行事曆，確認後會打開 Google 行事曆讓你按儲存。<a onclick="gcalSetup()">連結主管行事曆</a>`:SAY.verErr?`行事曆連不上（${esc(SAY.verErr)}），確認後會改成打開 Google 行事曆讓你按儲存。`:SAY.ver&&SAY.ver<GCAL_SV?`更新行事曆程式後才能直接排進去，現在會打開 Google 行事曆讓你按儲存。<a onclick="gcalUpdate()">怎麼更新</a>`:'會排進你自己的 Google 行事曆，團隊看不到。'}
 const SayRec=window.SpeechRecognition||window.webkitSpeechRecognition;
 function sayStop(){const r=SAY.rec;SAY.rec=null;if(r)try{r.abort()}catch(e){}const b=$('#sayMic');if(b)b.classList.remove('on')}
 function sayMic(){const inp=$('#sayIn');if(!inp)return;if(SAY.rec){const r=SAY.rec;try{r.stop()}catch(e){sayStop()}return}
