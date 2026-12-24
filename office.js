@@ -106,7 +106,7 @@ function voHonor(){const m=ym();const hm=S.biz.months[m]?m:shiftM(m,-1);const hb
   if(!hb||!((hb.strong||[])[0]?.dept||(hb.elite||[])[0]?.name))return[`${+hm.slice(5)} 月榮耀榜尚未公布`];
   return[`${+hm.slice(5)} 月榮耀榜`+(hb.st?`（${hb.st}）`:''),...((hb.strong||[])[0]?.dept?[`三強第一：${hb.strong[0].dept}`]:[]),...((hb.elite||[])[0]?.name?[`三傑第一：${hb.elite[0].name}`]:[])]}
 function voSummary(r){const t=today();
-  if(r.slot&&r.slot!=='athena'&&!canSee(r.slot))return['這個空間的資料只開放給該組負責人與單位主管'];
+  if(r.slot&&r.slot!=='athena'&&!canSee(r.slot))return['這個空間的資料只開放給組負責人與單位主管'];
   switch(r.id){
     case'my-office':{const L=[`今天 ${calItems(t,t).length} 項行程`];if(voLead()){const k=voTasks(GROUPS[ROLE]?ROLE:'athena');L.push(`待辦 ${k.open} 件`+(k.overdue?`，逾期 ${k.overdue} 件`:''))}
       if(ROLE==='member'&&CLOUD)L.push(`我的報名 ${S.event.events.filter(e=>e.regs.some(x=>x._by===ME.id)).length} 場`);return L}

@@ -30,7 +30,7 @@ function canSee(r){
   if(r==='dash'||r==='office'||r==='cal'||r==='settings'||r==='ai'||r==='crew'||r==='event'||r==='roster'||r==='edu'||r==='biz')return true;
   if(r==='boss')return ROLE==='boss'||!!GROUPS[ROLE];
   if(r==='fin')return seeFin();
-  if(r==='org')return ROLE==='boss'||ROLE==='org';
+  if(r==='org')return seeGroup('org');
   if(r==='info')return ROLE==='boss'||!!GROUPS[ROLE];
   return false}
 
@@ -266,17 +266,17 @@ function vBoss(){
   if(tab==='tasks'){
     if(isB)h+=sayBar('say-mb');
     if(isB&&typeof gbOn==='function'&&gbOn()){const ws=today(),we=addDays(ws,6);const bi=gbItems(ws,we).sort((a,b)=>(a.date+(a.time||'00')).localeCompare(b.date+(b.time||'00')));h+=`<div class="card" style="margin-bottom:16px;--gc:#A67D5D"><h3>${avatar('athena',30)}<span class="ttl">Athena 掌握的主管行程・未來 7 天</span><span class="sp"></span><span class="mute">「${esc(gbcfg().calName)}」和你自己的行事曆・平台上只有你看得到</span></h3>${bi.length?bi.map(i=>`<div class="row" onclick="${i.go}" style="cursor:pointer"><span class="mute" style="width:84px">${fmtD(i.date)}</span><b class="tm" style="width:52px">${esc(i.time||'全天')}</b><span class="grow">${esc(i.title)}</span></div>`).join(''):`<div class="empty-s">${GB.err?'讀取失敗：'+esc(GB.err):Object.keys(GB.loading).length?'讀取中…':'未來 7 天沒有主管行程'}</div>`}</div>`}
-    const f=TAB.bossF||'open';
+    const f=TAB.bossF||(isB?'open':ROLE);
     let ls=S.tasks.slice().sort((a,b)=>(a.status==='完成')-(b.status==='完成')||(a.due||'9').localeCompare(b.due||'9'));
     if(f==='open')ls=ls.filter(x=>x.status!=='完成');else if(f==='review')ls=ls.filter(x=>x.status==='待核');else if(GROUPS[f])ls=ls.filter(x=>x.group===f);
-    h+=`<div class="bar">${isB?`<button class="btn gold" onclick="editTask()">${I('plus',15)}交辦任務</button>`:''}<select onchange="TAB.bossF=this.value;render()">${[['open','未完成'],['review','待主管核可'],['all','全部'],...(isB?GK.map(k=>[k,GROUPS[k].name]):[])].map(([v,l])=>`<option value="${v}"${f===v?' selected':''}>${l}</option>`).join('')}</select><span class="sp"></span><span class="mute">各組完成後按「回報」，主管核可後結案</span></div>`;
+    h+=`<div class="bar">${isB?`<button class="btn gold" onclick="editTask()">${I('plus',15)}交辦任務</button>`:''}<select onchange="TAB.bossF=this.value;render()">${[['open',isB?'未完成':'各組未完成'],['review','待主管核可'],['all','全部'],...(isB||OPEN_READ?GK:[ROLE]).map(k=>[k,GROUPS[k].name])].map(([v,l])=>`<option value="${v}"${f===v?' selected':''}>${l}</option>`).join('')}</select><span class="sp"></span><span class="mute">各組完成後按「回報」，主管核可後結案</span></div>`;
     h+=table(['任務','組別','負責人','期限','狀態','操作'],ls.map(x=>{const od=x.due&&x.due<t&&x.status!=='完成';const mine=ROLE===x.group&&can(x.group);
       let ops='';if(isB){ops+=`<button class="btn sm" onclick="editTask('${x.id}')">編輯</button> `;if(x.status==='待核')ops+=`<button class="btn sm teal" onclick="taskSet('${x.id}','完成')">核可</button> <button class="btn sm danger-t" onclick="taskSet('${x.id}','退回')">退回</button>`}
       else if(mine&&x.status!=='完成'&&x.status!=='待核'){ops+=`<button class="btn sm" onclick="taskSet('${x.id}','進行中')">進行中</button> <button class="btn sm teal" onclick="taskReport('${x.id}')">回報完成</button>`}
       return[`<b>${esc(x.title)}</b>${x.pri==='急'?' <span class="tag bad">急</span>':''}${x.note?`<br><span class="mute">${esc(x.note)}</span>`:''}${x.reply?`<br><span class="mute">↳ 回報：${esc(x.reply)}</span>`:''}`,`<span class="gdot" style="--gc:${SLOT[x.group]?.color}"></span>${esc(GROUPS[x.group]?.name||'')}`,esc(x.owner||'—'),x.due?fmtD(x.due):'—',statusTag(x.status,od),ops]}),'沒有任務');
   }
   if(tab==='progress'){
-    h+=`<div class="pgrid wide">${GK.filter(k=>isB||k===ROLE).map(k=>{const ts=S.tasks.filter(x=>x.group===k);const done=ts.filter(x=>x.status==='完成').length;const od=ts.filter(x=>x.status!=='完成'&&x.due&&x.due<t).length;const rv=ts.filter(x=>x.status==='待核').length;const pct=ts.length?Math.round(done/ts.length*100):0;
+    h+=`<div class="pgrid wide">${GK.filter(k=>isB||OPEN_READ||k===ROLE).sort((a,b)=>(b===ROLE)-(a===ROLE)).map(k=>{const ts=S.tasks.filter(x=>x.group===k);const done=ts.filter(x=>x.status==='完成').length;const od=ts.filter(x=>x.status!=='完成'&&x.due&&x.due<t).length;const rv=ts.filter(x=>x.status==='待核').length;const pct=ts.length?Math.round(done/ts.length*100):0;
       return`<div class="card" style="--gc:${SLOT[k].color}"><h3>${avatar(k,34)}<span><b>${esc(pName(k))}</b><br><small class="mute">${GROUPS[k].name}</small></span><span class="sp"></span>${S.team.locked[k]?'<span class="tag w">已鎖定</span>':''}</h3>
       <div class="progress"><div class="prog"><i style="width:${pct}%;background:var(--gc)"></i></div><b>${pct}%</b></div>
       <div class="mute">任務 ${ts.length}・完成 ${done}・待核 ${rv}${od?`・<span class="warn-t">逾期 ${od}</span>`:''}</div><div class="mute">${moduleStat(k)}</div></div>`}).join('')}</div>`;
@@ -325,7 +325,7 @@ function moduleStat(k){const t=today(),m=ym();switch(k){
   case'edu':return`本月課程 ${S.edu.courses.filter(c=>c.date.startsWith(m)).length} 堂・抽籤 ${S.edu.draw.rows.length} 格`;
   case'biz':{const b=S.biz.months[m];return`本月榮耀榜 ${b&&(b.strong||[]).some(x=>x.dept)?'已填':'未填'}`}
   case'org':return`本月報聘 ${orgRecs('hire',m).length} 人・新秀財補 ${orgRecs('rookie',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場`;
-  case'fin':return seeFin()?`本月收支 ${S.fin.entries.filter(e=>e.date.startsWith(m)).length} 筆`:'財務資料僅限財務組與主管';
+  case'fin':return seeFin()?`本月收支 ${S.fin.entries.filter(e=>e.date.startsWith(m)).length} 筆`:'財務資料僅限各組負責人與主管';
   case'info':{const s=typeof mobSum==='function'?mobSum(m):null;const eo=typeof maPending==='function'?maPending().length:0;return`本月貼文 ${S.info.posts.filter(p=>p.date.startsWith(m)).length} 則・已發 ${S.info.posts.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length}${s&&s.p!=null?`・行動投保 ${s.p}%`:''}${eo?`・查核表待確認`:''}`}}return''}
 function editTask(id){const x=id?S.tasks.find(a=>a.id===id):{};form(id?'編輯任務':'交辦任務',[
   {k:'title',label:'任務內容',req:1},{k:'group',label:'交辦組別',type:'select',opts:GK.map(k=>[k,GROUPS[k].name+'（'+pName(k)+'）']),half:1},{k:'owner',label:'負責人',half:1},
@@ -683,6 +683,7 @@ async function boot(){
     if(me.role!=='admin'&&!(await Cloud.hasAdmin())){BOOT_VIEW=claimView();render();return}
     setRole(roleFromProfile(me));
     await Prefs.load();voStartRoute();await Portraits.loadAll(PEOPLE);
+    try{OPEN_READ=await Cloud.openRead();localStorage.setItem('hl_open_read',OPEN_READ?'1':'')}catch(e){OPEN_READ=!!localStorage.getItem('hl_open_read')}
     try{await Cloud.pull()}catch(e){const c=localStorage.getItem('hl_cloud_cache_'+me.id);if(c){S=migrate(JSON.parse(c));toast('目前離線，顯示上次同步的資料',3500)}else throw e}
     render();welcomeShow();
   }catch(e){console.error(e);BOOT_VIEW=loginView('連線失敗：'+esc(e.message||''));render()}

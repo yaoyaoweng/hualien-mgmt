@@ -24,6 +24,7 @@ function invReload(){INV.users=null;PROFILES=null;render()}
 /* ---------- 帳號與權限頁 ---------- */
 function invBar(){
   if(!INV.users){invLoad();return'<div class="bar"><span class="mute">讀取邀請狀態中…</span></div>'}
+  if(!OPEN_READ)return`<div class="note warn" style="gap:10px"><span class="grow"><b>邀請之前，請先更新資料庫權限。</b>只要做一次，約 2 分鐘：各組負責人可以互相看、只能改自己組的，並且鎖住權限規則，避免被其他登入的人修改。</span><button class="btn gold sm" onclick="aclSetup()">開始更新</button></div>`;
   if(INV.missing)return`<div class="note" style="gap:10px"><span class="grow"><b>還沒啟用「邀請成員」。</b>只要設定一次，大約 5 分鐘。之後填 Email 就能產生邀請連結，貼到 LINE 給對方。</span><button class="btn gold sm" onclick="invSetup()">開始設定</button></div>`;
   if(INV.err)return`<div class="note warn"><span class="grow">讀取邀請狀態失敗：${esc(INV.err)}</span><button class="btn sm" onclick="invReload()">再試一次</button></div>`;
   const n=(PROFILES||[]).filter(p=>invPending(p.id)).length;
@@ -38,7 +39,7 @@ function invOps(p){if(!INV.users||INV.missing||INV.err||p.role==='admin'||!p.act
 
 /* ---------- 建立邀請 ---------- */
 const INV_SEE={
-  leader:'可以新增、修改自己組的資料，看得到主管交辦給本組的任務和各組共用資料。每一組可以有好幾位，例如主委和副主委。',
+  leader:'看得到每一組的資料，包含財務、增員和請款單，但只能新增、修改自己組的。每一組可以有好幾位，例如主委和副主委。',
   member:'只能看公告、課表、值星、活動和名冊（不含電話），可以自己報名活動。看不到財務、請款、增員和任務。'};
 function invForm(){modal(`<h2>邀請成員</h2>
   <label class="f"><span>Email（對方的登入帳號）*</span><input id="iv_e" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com"></label>
@@ -70,7 +71,19 @@ function invCancel(id){const p=PROFILES.find(x=>x.id===id);if(!p)return;modal(`<
   m.querySelector('#iv_go').onclick=async()=>{closeModal();try{await invCall('cancel',{id});toast('已取消邀請')}catch(e){toast(e.message,5000)}invReload()}})}
 
 /* ---------- 第一次設定（主管做一次） ---------- */
-function invSetup(){const ref=(CFG.supabaseUrl.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)||[])[1];const url='https://supabase.com/dashboard/project/'+(ref||'_')+'/functions';let code='';
+const sbDash=p=>'https://supabase.com/dashboard/project/'+((CFG.supabaseUrl.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)||[])[1]||'_')+p;
+/* 複製檔案內容的按鈕：先讀好，按下去才能立刻複製 */
+function copySrc(btn,src,label){let t='';btn.onclick=()=>copy(t);fetch(src,{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(x=>{t=x;btn.disabled=false;btn.textContent=label}).catch(()=>{btn.textContent='讀取失敗，請重新整理頁面'})}
+function aclSetup(){modal(`<h2>更新資料庫權限</h2><p class="mute" style="margin-top:0">只要做一次，請用電腦操作。只會改「誰看得到」，不會動到任何資料。</p>
+  <ol class="steps"><li>按下面「複製指令」。</li>
+  <li>打開 <a href="${sbDash('/sql/new')}" target="_blank" rel="noopener">Supabase 的 SQL Editor</a>，貼上，按「Run」。</li>
+  <li>看到「Success」就回到這裡按「檢查」。</li></ol>
+  <p class="mute">更新後，各組負責人看得到：財務收支、同仁生日、增員、請款單（含收款帳號）、報名名單和各組任務。名冊的電話和備註維持只有教育訓練組、組織發展組看得到，一般成員看得到的範圍不變。</p>
+  <div class="bar"><button class="btn gold" id="iv_cp" disabled>讀取指令中…</button></div>
+  <div class="acts"><button class="btn" onclick="closeModal()">關閉</button><button class="btn p" id="iv_ck">檢查</button></div>`,m=>{
+  copySrc(m.querySelector('#iv_cp'),'supabase/open-groups.sql','複製指令');
+  m.querySelector('#iv_ck').onclick=async e=>{const b=e.target;b.disabled=true;try{if(await Cloud.openRead()){OPEN_READ=true;closeModal();render();toast('權限更新好了',4000)}else toast('還沒更新：請確認 SQL Editor 有顯示 Success',5000)}catch(err){toast(err.message,5000)}finally{b.disabled=false}}})}
+function invSetup(){const url=sbDash('/functions');
   modal(`<h2>啟用邀請成員</h2><p class="mute" style="margin-top:0">只要做一次，請用電腦操作。這段小程式會放在你自己的 Supabase 主機上，負責建立帳號。</p>
   <ol class="steps"><li>按下面「複製程式碼」。</li>
   <li>打開 <a href="${url}" target="_blank" rel="noopener">Supabase 的 Edge Functions 頁面</a>，按「Deploy a new function」→「Via Editor」。</li>
@@ -80,8 +93,7 @@ function invSetup(){const ref=(CFG.supabaseUrl.match(/^https:\/\/([a-z0-9]+)\.su
   <li>回到這裡按「檢查」。</li></ol>
   <div class="bar"><button class="btn gold" id="iv_cp" disabled>讀取程式碼中…</button></div>
   <div class="acts"><button class="btn" onclick="closeModal()">關閉</button><button class="btn p" id="iv_ck">檢查</button></div>`,m=>{
-  const cp=m.querySelector('#iv_cp');cp.onclick=()=>copy(code);
-  fetch(INV_SRC,{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{code=t;cp.disabled=false;cp.textContent='複製程式碼'}).catch(()=>{cp.textContent='讀不到程式碼，請重新整理頁面'});
+  copySrc(m.querySelector('#iv_cp'),INV_SRC,'複製程式碼');
   m.querySelector('#iv_ck').onclick=async e=>{const b=e.target;b.disabled=true;try{const j=await invCall('list');INV.users=j.users;INV.err='';INV.missing=false;closeModal();render();toast('設定完成，可以開始邀請了',4000)}
     catch(err){toast(err.missing?'還沒找到小程式：請確認名稱是 invite，並且已經按過 Deploy':err.message,6000)}finally{b.disabled=false}}})}
 
@@ -115,7 +127,7 @@ const WELCOME={
   info:'安排 FB 粉專發文、行動投保率、媒體查核表和短影音。',
   fin:'記錄收入和支出、做會議記錄，並核對活動繳費。'};
 function welcomeShow(){if(!CLOUD||!ME||BOOT_VIEW||ROLE==='boss'||Prefs.get('_welcome'))return;const g=GROUPS[ROLE];
-  const li=g?[`<b>你的工作區是${g.name}。</b>${WELCOME[ROLE]}`,'<b>主管交辦的任務</b>在「秘書長辦公室」。做完按「回報完成」，主管核可後就結案。','其他組的共用資料可以看，但不能修改。你改過的內容會自動存檔。']
+  const li=g?[`<b>你的工作區是${g.name}。</b>${WELCOME[ROLE]}`,'<b>主管交辦的任務</b>在「秘書長辦公室」。做完按「回報完成」，主管核可後就結案。','其他組的資料也看得到，但不能修改。你改過的內容會自動存檔。']
     :['<b>首頁</b>可以看主管公告和今天的行程。','<b>行事曆</b>可以看課表和活動。','<b>報名</b>可以自己報名課程和活動，也可以取消。'];
   const ios=/iPhone|iPad/.test(navigator.userAgent);const add=matchMedia('(display-mode: standalone)').matches?'':`放到手機桌面更方便：${ios?'按瀏覽器的「分享」→「加入主畫面」':'打開瀏覽器選單 →「加到主畫面」或「安裝應用程式」'}。`;
   modal(`<h2>${esc(ME.display_name||'你好')}，歡迎！</h2><ol class="steps">${li.map(x=>`<li>${x}</li>`).join('')}${add&&innerWidth<=820?`<li>${add}</li>`:''}</ol><div class="acts"><button class="btn p" id="wl_ok">開始使用</button></div>`,m=>{m.querySelector('#wl_ok').onclick=closeModal});

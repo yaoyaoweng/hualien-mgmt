@@ -97,7 +97,7 @@ create table if not exists public.kind_acl(
 );
 insert into public.kind_acl(kind,label,read_mode,read_groups,write_mode,write_groups,member_own) values
  ('ann','主管公告','all','{}','admin','{}',false),
- ('task','任務交辦','own_group','{}','own_group','{edu,org,biz,info,fin}',false),
+ ('task','任務交辦','leaders','{}','own_group','{edu,org,biz,info,fin}',false),
  ('cal','行事曆','all','{}','own_group','{edu,org,biz,info,fin}',false),
  ('person','人員名冊（基本）','all','{}','groups','{org,edu}',false),
  ('person_pii','人員名冊（聯絡資料）','groups','{org,edu}','groups','{org,edu}',false),
@@ -108,15 +108,15 @@ insert into public.kind_acl(kind,label,read_mode,read_groups,write_mode,write_gr
  ('edu.minutes','會議記錄','leaders','{}','groups','{fin}',false),
  ('biz.honor','三強三傑榮耀榜','published','{}','groups','{biz}',false),
  ('biz.lottery','抽獎紀錄','all','{}','groups','{biz}',false),
- ('biz.eip','EIP 匯入紀錄','groups','{biz}','groups','{biz}',false),
- ('org.recruit','增員追蹤','groups','{org}','groups','{org}',false),
- ('fin.entry','財務收支','groups','{fin}','groups','{fin}',false),
- ('fin.cfg','財務設定','groups','{fin}','groups','{fin}',false),
+ ('biz.eip','EIP 匯入紀錄','leaders','{}','groups','{biz}',false),
+ ('org.recruit','增員追蹤','leaders','{}','groups','{org}',false),
+ ('fin.entry','財務收支','leaders','{}','groups','{fin}',false),
+ ('fin.cfg','財務設定','leaders','{}','groups','{fin}',false),
  ('info.post','粉專發文排程','leaders','{}','groups','{info}',false),
  ('info.cfg','禁用詞設定','all','{}','groups','{info}',false),
  ('event','活動／課程','all','{}','groups','{org,biz,edu}',false),
- ('reg','報名與繳費','groups','{org,biz,edu,fin}','groups','{org,biz,edu,fin}',true),
- ('claim','請款','groups','{org,biz,fin}','groups','{org,biz,fin}',false),
+ ('reg','報名與繳費','leaders','{}','groups','{org,biz,edu,fin}',true),
+ ('claim','請款','leaders','{}','groups','{org,biz,fin}',false),
  ('center.cfg','中心設定','leaders','{}','admin','{}',false),
  ('tpl','公版範本資訊','leaders','{}','admin','{}',false)
 on conflict (kind) do update set label=excluded.label, read_mode=excluded.read_mode, read_groups=excluded.read_groups,
@@ -356,6 +356,11 @@ revoke all on public.records, public.profiles, public.user_settings, public.audi
 grant select, insert, update, delete on public.records, public.user_settings to authenticated;
 grant select, update on public.profiles, public.group_state to authenticated;
 grant select on public.audit_log, public.kind_acl to authenticated;
+-- 權限規則表：登入的人只能看，不能改（只有在 SQL Editor 裡才能改）
+alter table public.kind_acl enable row level security;
+revoke insert, update, delete, truncate on public.kind_acl from anon, authenticated;
+drop policy if exists kind_acl_select on public.kind_acl;
+create policy kind_acl_select on public.kind_acl for select to authenticated using (true);
 grant execute on function public.claim_first_admin(), public.has_admin() to authenticated;
 revoke execute on function public.claim_first_admin(), public.has_admin() from anon;
 -- 完成
