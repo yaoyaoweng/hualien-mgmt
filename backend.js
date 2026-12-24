@@ -26,6 +26,8 @@ const MAP=[
   {kind:'fin.entry',path:'fin.entries',grp:()=>'fin'},
   {kind:'info.post',path:'info.posts',grp:()=>'info'},
 ];
+/* 粉專小幫手的連線金鑰放在 center.cfg（組負責人以上可讀），不放 info.cfg（一般成員也可讀）。
+   舊資料還在 info.cfg 時先照舊保留（fbLegacy），等最高管理員登入時搬過去。 */
 const SINGLE=[
   {kind:'edu.cfg',id:'draw',pick:S=>omit(S.edu.draw,['rows']),put:(S,d)=>Object.assign(S.edu.draw,d),grp:'edu'},
   {kind:'edu.cfg',id:'duty',pick:S=>omit(S.edu.duty,['rows']),put:(S,d)=>Object.assign(S.edu.duty,d),grp:'edu'},
@@ -34,8 +36,8 @@ const SINGLE=[
   {kind:'edu.cfg',id:'daily',pick:S=>S.edu.daily||{},put:(S,d)=>{S.edu.daily=Object.assign(S.edu.daily||{},d)},grp:'edu'},
   {kind:'edu.cfg',id:'plan',pick:S=>S.edu.plan,put:(S,d)=>Object.assign(S.edu.plan,d),grp:'edu'},
   {kind:'fin.cfg',id:'main',pick:S=>({opening:S.fin.opening,cats:S.fin.cats,checks:S.fin.checks||{},bdays:S.fin.bdays||[],bdayDates:S.fin.bdayDates||{},bdayDone:S.fin.bdayDone||{}}),put:(S,d)=>Object.assign(S.fin,d),grp:'fin'},
-  {kind:'info.cfg',id:'main',pick:S=>({banned:S.info.banned,alts:S.info.alts,cats:S.info.cats,fbUrl:S.info.fbUrl||'',mobile:S.info.mobile||{target:'',months:{}},maudit:S.info.maudit||{},fbAuto:S.info.fbAuto||{url:'',key:'',page:'',ai:false},voice:S.info.voice||'',canva:S.info.canva||[],autoAlex:S.info.autoAlex!==false,shareSrc:S.info.shareSrc||'',shareSeen:S.info.shareSeen||{},videos:(S.info.videos||[]).slice(-60)}),put:(S,d)=>Object.assign(S.info,d),grp:'info'},
-  {kind:'center.cfg',id:'main',pick:S=>({gsheet:S.settings.gsheet,gcal:S.settings.gcal}),put:(S,d)=>{if(d.gsheet)S.settings.gsheet=d.gsheet;if(d.gcal)S.settings.gcal=d.gcal},grp:null},
+  {kind:'info.cfg',id:'main',pick:S=>({banned:S.info.banned,alts:S.info.alts,cats:S.info.cats,fbUrl:S.info.fbUrl||'',mobile:S.info.mobile||{target:'',months:{}},maudit:S.info.maudit||{},...(S.info.fbLegacy?{fbAuto:S.info.fbAuto}:{}),voice:S.info.voice||'',canva:S.info.canva||[],autoAlex:S.info.autoAlex!==false,shareSrc:S.info.shareSrc||'',shareSeen:S.info.shareSeen||{},videos:(S.info.videos||[]).slice(-60)}),put:(S,d)=>{Object.assign(S.info,d);S.info.fbLegacy=!!(d.fbAuto&&d.fbAuto.key)},grp:'info'},
+  {kind:'center.cfg',id:'main',pick:S=>({gsheet:S.settings.gsheet,gcal:S.settings.gcal,...(S.info.fbLegacy?{}:{fbAuto:S.info.fbAuto})}),put:(S,d)=>{if(d.gsheet)S.settings.gsheet=d.gsheet;if(d.gcal)S.settings.gcal=d.gcal;if(d.fbAuto&&(d.fbAuto.key||!S.info.fbLegacy))S.info.fbAuto=d.fbAuto},grp:null},
 ];
 const PII=['phone','note'];
 /* 銀行帳號只留在填寫的那台裝置，不上傳雲端：上傳前拿掉，讀回來時再從這台裝置補上 */
@@ -73,6 +75,12 @@ function fromRecords(rows){
   S.event.events=sortT(by['event']||[]).map(r=>({...r.data,id:r.id,regs:regs[r.id]||[],claims:claims[r.id]||[]}));
   return migrate(S)}
 
+/* 我能不能修改這筆資料（和資料庫的 can_write 同一套規則；真正的限制在資料庫）。
+   看別組頁面時，程式可能替缺少的設定補上預設值；這種改動不能送出，否則會連同自己組的修改整批被資料庫拒絕。 */
+let ACL=null;
+function mayWrite(kind,g){if(!ACL||!ME||ME.role==='admin')return true;const a=ACL[kind];if(!a)return false;if(a.member_own)return true;
+  if(ME.role!=='leader')return false;const mg=ME.group_key;return a.write_mode==='groups'?a.write_groups.includes(mg):a.write_mode==='own_group'?mg===g&&a.write_groups.includes(mg):false}
+
 /* ---------- 雲端同步 ---------- */
 const Sync={snap:new Map(),timer:null,busy:false,dirty:false,
   sig:r=>{const d={...r.data};delete d._by;delete d._pii;return JSON.stringify([r.owner_group,d])},
@@ -82,7 +90,7 @@ const Sync={snap:new Map(),timer:null,busy:false,dirty:false,
     if(!CLOUD||!SB||this.busy)return;if(!navigator.onLine){setSyncBadge('offline');return}
     this.busy=true;this.dirty=false;
     const cur=toRecords(S);const ups=[],dels={};
-    for(const[k,r]of cur){const sg=this.sig(r);if(this.snap.get(k)!==sg){const d={...r.data};delete d._by;delete d._pii;ups.push({kind:r.kind,id:r.id,owner_group:r.owner_group,data:d})}}
+    for(const[k,r]of cur){const sg=this.sig(r);if(this.snap.get(k)!==sg&&mayWrite(r.kind,r.owner_group)){const d={...r.data};delete d._by;delete d._pii;ups.push({kind:r.kind,id:r.id,owner_group:r.owner_group,data:d})}}
     for(const k of this.snap.keys()){if(!cur.has(k)){const[kind,id]=[k.slice(0,k.indexOf('|')),k.slice(k.indexOf('|')+1)];(dels[kind]=dels[kind]||[]).push(id)}}
     try{
       for(let i=0;i<ups.length;i+=200){const{error}=await SB.from('records').upsert(ups.slice(i,i+200),{onConflict:'kind,id'});if(error)throw error}
@@ -112,8 +120,11 @@ const Cloud={
   async pull(){
     const rows=[];for(let from=0;;from+=1000){const{data,error}=await SB.from('records').select('kind,id,owner_group,data,created_by,created_at').order('kind').order('id').range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
     S=fromRecords(rows);Sync.reset(S);if(ME&&ME.role==='admin'&&Acct.legacy.size){for(const k of Acct.legacy)Sync.snap.set(k,'');Sync.schedule()}
+    if(S.info.fbLegacy&&ME&&ME.role==='admin'&&!this.moved){this.moved=true;S.info.fbLegacy=false;Sync.schedule()}
     const{data:gs}=await SB.from('group_state').select('*');LOCKS=Object.fromEntries((gs||[]).map(g=>[g.group_key,g.locked]));S.team.locked=LOCKS;
     cacheLocal();setSyncBadge('ok');return S},
+  /* 資料庫的權限規則是否已更新成「各組負責人互相看得到」 */
+  async openRead(){const{data,error}=await SB.from('kind_acl').select('*');if(error)throw error;if(data.length)ACL=Object.fromEntries(data.map(r=>[r.kind,r]));return['fin.entry','org.recruit','task'].every(k=>ACL&&ACL[k]&&ACL[k].read_mode==='leaders')},
   async profiles(){const{data,error}=await SB.from('profiles').select('*').order('created_at');if(error)throw error;return data},
   async updateProfile(id,patch){const{error}=await SB.from('profiles').update(patch).eq('id',id);if(error)throw error},
   async setLock(g,v){const{error}=await SB.from('group_state').update({locked:v}).eq('group_key',g);if(error)throw error;LOCKS[g]=v;S.team.locked=LOCKS},

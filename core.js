@@ -1,6 +1,6 @@
 /* 花蓮業務中心 AI 營運管理系統 — 共用核心（工具、資料、檔案產生） */
 "use strict";
-const VER='2.52.0', KEY='hl_mgmt_v1';
+const VER='2.53.0', KEY='hl_mgmt_v1';
 
 /* ---------- 小工具 ---------- */
 const $=s=>document.querySelector(s);
@@ -178,7 +178,10 @@ function setRole(r){ROLE=r;sessionStorage.setItem('hl_role',r)}
 const can=m=>ROLE==='boss'||(ROLE===m&&!S.team.locked[m]);
 const canEvent=()=>ROLE==='boss'||(['org','biz','edu'].includes(ROLE)&&!S.team.locked[ROLE]);
 const canRoster=()=>ROLE==='boss'||ROLE==='org'||ROLE==='edu';
-const seeFin=()=>ROLE==='boss'||ROLE==='fin';
+/* 各組負責人互相看得到（唯讀）：要等主管在資料庫更新權限規則後才會打開，見 supabase/open-groups.sql */
+let OPEN_READ=true;
+const seeGroup=g=>ROLE==='boss'||ROLE===g||(!!GROUPS[ROLE]&&OPEN_READ);
+const seeFin=()=>seeGroup('fin');
 const seePII=()=>ROLE==='boss'||ROLE==='org'||ROLE==='edu';
 function roleName(r){if(r==='boss')return'單位主管'+(S.team.bossName?'・'+S.team.bossName:'');if(GROUPS[r])return GROUPS[r].name+(S.team.groups[r].chair?'・'+S.team.groups[r].chair:'');return'檢視模式'}
 function log(msg){S.log.unshift({t:new Date().toISOString(),who:roleName(ROLE),msg});S.log=S.log.slice(0,800)}

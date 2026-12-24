@@ -32,7 +32,7 @@ function canSee(r){
   if(r==='dash'||r==='office'||r==='cal'||r==='settings'||r==='ai'||r==='crew'||r==='event'||r==='roster'||r==='edu'||r==='biz')return true;
   if(r==='boss')return ROLE==='boss'||!!GROUPS[ROLE];
   if(r==='fin')return seeFin();
-  if(r==='org')return ROLE==='boss'||ROLE==='org';
+  if(r==='org')return seeGroup('org');
   if(r==='info')return ROLE==='boss'||!!GROUPS[ROLE];
   return false}
 
@@ -133,9 +133,9 @@ function loginView(msg){return`<div class="auth"><div class="auth-card"><div cla
   <label class="f"><span>Email</span><input id="li_e" type="email" autocomplete="username"></label>
   <label class="f"><span>密碼</span><input id="li_p" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></label>
   <button class="btn p wide" onclick="doLogin()">登入</button>
-  <p class="mute center"><a href="#" onclick="forgotPw();return false">忘記密碼</a>・帳號由管理員邀請開通</p></div></div>`}
+  <p class="mute center"><a href="#" onclick="forgotPw();return false">忘記密碼</a>・帳號由單位主管邀請開通</p></div></div>`}
 async function doLogin(){const e=$('#li_e').value.trim(),p=$('#li_p').value;if(!e||!p){toast('請輸入 Email 與密碼');return}try{await Cloud.signIn(e,p);await boot()}catch(err){toast(/Invalid login/i.test(err.message)?'Email 或密碼不正確':err.message)}}
-function forgotPw(){form('重設密碼',[{k:'email',label:'Email',type:'email',req:1}],{},o=>{Cloud.resetPw(o.email).then(()=>{closeModal();toast('已寄出重設密碼信，請到信箱點連結',4000)}).catch(e=>toast(e.message));return false})}
+function forgotPw(){form('重設密碼',[{k:'email',label:'Email',type:'email',req:1}],{},o=>{Cloud.resetPw(o.email).then(()=>{closeModal();toast('已寄出重設密碼信，請到信箱點連結。沒收到的話，請向單位主管要「重設密碼連結」',6000)}).catch(()=>toast('重設信寄不出去，請向單位主管要「重設密碼連結」',6000));return false})}
 function setPwView(){return`<div class="auth"><div class="auth-card"><h2>設定你的密碼</h2><p class="mute">歡迎加入！請設定登入密碼（至少 8 碼）。</p><label class="f"><span>新密碼</span><input id="sp1" type="password" autocomplete="new-password"></label><label class="f"><span>再輸入一次</span><input id="sp2" type="password" autocomplete="new-password"></label><button class="btn gold wide" onclick="doSetPw()">完成</button></div></div>`}
 async function doSetPw(){const a=$('#sp1').value,b=$('#sp2').value;if(a.length<8){toast('密碼至少 8 碼');return}if(a!==b){toast('兩次密碼不一樣');return}try{await Cloud.setPw(a);NEED_PW=false;history.replaceState(null,'',location.pathname);toast('密碼已設定');await boot()}catch(e){toast(e.message)}}
 function claimView(){return`<div class="auth"><div class="auth-card"><h2>系統初始化</h2><p>系統還沒有最高管理員。如果你是單位主管，請按下面按鈕，把這個帳號設為最高管理員。</p><p class="mute">只有第一次能領取，之後由管理員在「帳號管理」指派。</p><button class="btn gold wide" onclick="doClaim()">我是單位主管，設為最高管理員</button><button class="btn wide" style="margin-top:8px" onclick="Cloud.signOut()">登出</button></div></div>`}
@@ -280,17 +280,17 @@ function vBoss(){
   if(tab==='tasks'){
     if(isB)h+=sayBar('say-mb')+(typeof atCard==='function'?atCard('say-mb'):'');
     if(isB&&typeof gbOn==='function'&&gbOn()){const ws=today(),we=addDays(ws,6);const bi=gbItems(ws,we).sort((a,b)=>(a.date+(a.time||'00')).localeCompare(b.date+(b.time||'00')));h+=`<div class="card" style="margin-bottom:16px;--gc:#A67D5D"><h3>${avatar('athena',30)}<span class="ttl">Athena 掌握的主管行程・未來 7 天</span><span class="sp"></span><span class="mute">「${esc(gbcfg().calName)}」和你自己的行事曆・平台上只有你看得到</span></h3>${bi.length?bi.map(i=>`<div class="row" onclick="${i.go}" style="cursor:pointer"><span class="mute" style="width:84px">${fmtD(i.date)}</span><b class="tm" style="width:52px">${esc(i.time||'全天')}</b><span class="grow">${esc(i.title)}</span></div>`).join(''):`<div class="empty-s">${GB.err?'讀取失敗：'+esc(GB.err):Object.keys(GB.loading).length?'讀取中…':'未來 7 天沒有主管行程'}</div>`}</div>`}
-    const f=TAB.bossF||'open';
+    const f=TAB.bossF||(isB?'open':ROLE);
     let ls=S.tasks.slice().sort((a,b)=>(a.status==='完成')-(b.status==='完成')||(a.due||'9').localeCompare(b.due||'9'));
     if(f==='open')ls=ls.filter(x=>x.status!=='完成');else if(f==='review')ls=ls.filter(x=>x.status==='待核');else if(GROUPS[f])ls=ls.filter(x=>x.group===f);
-    h+=`<div class="bar">${isB?`<button class="btn gold" onclick="editTask()">${I('plus',15)}交辦任務</button>`:''}<select onchange="TAB.bossF=this.value;render()">${[['open','未完成'],['review','待主管核可'],['all','全部'],...(isB?GK.map(k=>[k,GROUPS[k].name]):[])].map(([v,l])=>`<option value="${v}"${f===v?' selected':''}>${l}</option>`).join('')}</select><span class="sp"></span><span class="mute">各組完成後按「回報」，主管核可後結案</span></div>`;
+    h+=`<div class="bar">${isB?`<button class="btn gold" onclick="editTask()">${I('plus',15)}交辦任務</button>`:''}<select onchange="TAB.bossF=this.value;render()">${[['open',isB?'未完成':'各組未完成'],['review','待主管核可'],['all','全部'],...(isB||OPEN_READ?GK:[ROLE]).map(k=>[k,GROUPS[k].name])].map(([v,l])=>`<option value="${v}"${f===v?' selected':''}>${l}</option>`).join('')}</select><span class="sp"></span><span class="mute">各組完成後按「回報」，主管核可後結案</span></div>`;
     h+=table(['任務','組別','負責人','期限','狀態','操作'],ls.map(x=>{const od=x.due&&x.due<t&&x.status!=='完成';const mine=ROLE===x.group&&can(x.group);
       let ops='';if(isB){ops+=`<button class="btn sm" onclick="editTask('${x.id}')">編輯</button> `;if(x.status==='待核')ops+=`<button class="btn sm teal" onclick="taskSet('${x.id}','完成')">核可</button> <button class="btn sm danger-t" onclick="taskSet('${x.id}','退回')">退回</button>`}
       else if(mine&&x.status!=='完成'&&x.status!=='待核'){ops+=`<button class="btn sm" onclick="taskSet('${x.id}','進行中')">進行中</button> <button class="btn sm teal" onclick="taskReport('${x.id}')">回報完成</button>`}
       return[`<b>${esc(x.title)}</b>${x.pri==='急'?' <span class="tag bad">急</span>':''}${x.note?`<br><span class="mute">${esc(x.note)}</span>`:''}${x.reply?`<br><span class="mute">↳ 回報：${esc(x.reply)}</span>`:''}`,`<span class="gdot" style="--gc:${SLOT[x.group]?.color}"></span>${esc(GROUPS[x.group]?.name||'')}`,esc(x.owner||'—'),x.due?fmtD(x.due):'—',statusTag(x.status,od),ops]}),'沒有任務');
   }
   if(tab==='progress'){
-    h+=`<div class="pgrid wide">${GK.filter(k=>isB||k===ROLE).map(k=>{const ts=S.tasks.filter(x=>x.group===k);const done=ts.filter(x=>x.status==='完成').length;const od=ts.filter(x=>x.status!=='完成'&&x.due&&x.due<t).length;const rv=ts.filter(x=>x.status==='待核').length;const pct=ts.length?Math.round(done/ts.length*100):0;
+    h+=`<div class="pgrid wide">${GK.filter(k=>isB||OPEN_READ||k===ROLE).sort((a,b)=>(b===ROLE)-(a===ROLE)).map(k=>{const ts=S.tasks.filter(x=>x.group===k);const done=ts.filter(x=>x.status==='完成').length;const od=ts.filter(x=>x.status!=='完成'&&x.due&&x.due<t).length;const rv=ts.filter(x=>x.status==='待核').length;const pct=ts.length?Math.round(done/ts.length*100):0;
       return`<div class="card" style="--gc:${SLOT[k].color}"><h3>${avatar(k,34)}<span><b>${esc(pName(k))}</b><br><small class="mute">${GROUPS[k].name}</small></span><span class="sp"></span>${S.team.locked[k]?'<span class="tag w">已鎖定</span>':''}</h3>
       <div class="progress"><div class="prog"><i style="width:${pct}%;background:var(--gc)"></i></div><b>${pct}%</b></div>
       <div class="mute">任務 ${ts.length}・完成 ${done}・待核 ${rv}${od?`・<span class="warn-t">逾期 ${od}</span>`:''}</div><div class="mute">${moduleStat(k)}</div></div>`}).join('')}</div>`;
@@ -320,12 +320,12 @@ function teamLocalView(){
 let PROFILES=null;
 function accountsView(){
   if(!PROFILES){Cloud.profiles().then(p=>{PROFILES=p;render()}).catch(e=>toast(e.message));return'<div class="mute">讀取帳號中…</div>'}
-  const roleOpt=(p)=>`<select onchange="roleChange('${p.id}',this.value)" ${p.id===ME.id?'disabled':''}>${[['admin','最高管理員'],['leader','組負責人'],['member','一般成員']].map(([v,l])=>`<option value="${v}"${p.role===v?' selected':''}>${l}</option>`).join('')}</select>`;
-  let h=`<div class="note">新增成員：到 Supabase 後台「Authentication → Users → Invite user」輸入 Email 寄出邀請。對方設定密碼登入後，會出現在下面清單（預設為一般成員），再由你指定角色與組別。</div>`;
-  h+=table(['成員','Email','角色','組別','職稱','狀態',''],PROFILES.map(p=>[`<b>${esc(p.display_name||'（未填）')}</b>${p.id===ME.id?' <span class="tag gold">你</span>':''}`,esc(p.email||''),roleOpt(p),
-    p.role==='leader'?`<select onchange="setAcct('${p.id}',{group_key:this.value})">${GK.map(k=>`<option value="${k}"${p.group_key===k?' selected':''}>${GROUPS[k].name}</option>`).join('')}</select>`:'—',
+  const roleOpt=(p)=>`<select style="min-width:124px" onchange="roleChange('${p.id}',this.value)" ${p.id===ME.id?'disabled':''}>${[['admin','最高管理員'],['leader','組負責人'],['member','一般成員']].map(([v,l])=>`<option value="${v}"${p.role===v?' selected':''}>${l}</option>`).join('')}</select>`;
+  let h=invBar();
+  h+=table(['成員','角色','組別','職稱','狀態',''],PROFILES.map(p=>[`<b>${esc(p.display_name||'（未填）')}</b>${p.id===ME.id?' <span class="tag gold">你</span>':''}<br><small class="mute" style="word-break:break-all">${esc(p.email||'')}</small>`,roleOpt(p),
+    p.role==='leader'?`<select style="min-width:136px" onchange="setAcct('${p.id}',{group_key:this.value})">${GK.map(k=>`<option value="${k}"${p.group_key===k?' selected':''}>${GROUPS[k].name}</option>`).join('')}</select>`:'—',
     `<input value="${esc(p.title||'')}" placeholder="主委／副主委" style="width:110px" onchange="setAcct('${p.id}',{title:this.value.trim()})">`,
-    p.active?'<span class="tag ok">啟用</span>':'<span class="tag bad">停用</span>',p.id===ME.id?'':`<button class="btn sm" onclick="setAcct('${p.id}',{active:${!p.active}})">${p.active?'停用':'啟用'}</button>`]));
+    invState(p),p.id===ME.id?'':invOps(p)+(invPending(p.id)&&p.active?'':`<button class="btn sm" onclick="setAcct('${p.id}',{active:${!p.active}})">${p.active?'停用':'啟用'}</button>`)]));
   h+=`<div class="sec-h">組別編輯鎖定</div><div class="bar">${GK.map(k=>`<button class="btn sm${S.team.locked[k]?' warn-b':''}" onclick="toggleLock('${k}')">${S.team.locked[k]?I('lock',13):''}${GROUPS[k].name}</button>`).join('')}</div><p class="mute">鎖定後該組負責人暫時不能新增或修改資料（資料庫端阻擋）。</p>`;
   return h}
 function roleChange(id,role){if(role!=='leader'){setAcct(id,{role,group_key:null});return}
@@ -339,7 +339,7 @@ function moduleStat(k){const t=today(),m=ym();switch(k){
   case'edu':return`本月課程 ${S.edu.courses.filter(c=>c.date.startsWith(m)).length} 堂・抽籤 ${S.edu.draw.rows.length} 格`;
   case'biz':{const b=S.biz.months[m];return`本月榮耀榜 ${b&&(b.strong||[]).some(x=>x.dept)?'已填':'未填'}`}
   case'org':return`本月報聘 ${orgRecs('hire',m).length} 人・新秀財補 ${orgRecs('rookie',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場`;
-  case'fin':return seeFin()?`本月收支 ${S.fin.entries.filter(e=>e.date.startsWith(m)).length} 筆`:'財務資料僅限財務組與主管';
+  case'fin':return seeFin()?`本月收支 ${S.fin.entries.filter(e=>e.date.startsWith(m)).length} 筆`:'財務資料僅限各組負責人與主管';
   case'info':{const s=typeof mobSum==='function'?mobSum(m):null;const eo=typeof maPending==='function'?maPending().length:0;return`本月貼文 ${S.info.posts.filter(p=>p.date.startsWith(m)).length} 則・已發 ${S.info.posts.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length}${s&&s.p!=null?`・行動投保 ${s.p}%`:''}${eo?`・查核表待確認`:''}`}}return''}
 /* 一件任務派給好幾組：每一組各有一筆，分開回報、分開核可。回傳新任務的 id */
 function taskAdd(gs,o){return gs.map(group=>{const id=uid();S.tasks.push({status:'待辦',pri:'一般',owner:'',...o,id,group,created:today(),updated:Date.now()});return id})}
@@ -691,6 +691,7 @@ async function boot(){
   if(KEY_ERR){BOOT_VIEW=`<div class="auth"><div class="auth-card"><h2>設定錯誤</h2><p>config.js 放了 Secret／service_role 金鑰。這把金鑰能繞過所有權限，<b>絕對不能放在網頁裡</b>。</p><p>請立刻到 Supabase 後台 Settings → API Keys 把這把 Secret key 作廢重建，再把 config.js 改成 Publishable key。</p></div></div>`;render();return}
   if(!CLOUD){await Prefs.load();voStartRoute();await Portraits.loadAll(PEOPLE);render();return}
   try{
+    if(JOIN){BOOT_VIEW=await joinView();render();return}
     const ses=await Cloud.session();
     if(!ses){BOOT_VIEW=loginView();render();return}
     if(NEED_PW){BOOT_VIEW=setPwView();render();return}
@@ -700,8 +701,9 @@ async function boot(){
     if(me.role!=='admin'&&!(await Cloud.hasAdmin())){BOOT_VIEW=claimView();render();return}
     setRole(roleFromProfile(me));
     await Prefs.load();voStartRoute();await Portraits.loadAll(PEOPLE);
+    try{OPEN_READ=await Cloud.openRead();localStorage.setItem('hl_open_read',OPEN_READ?'1':'')}catch(e){OPEN_READ=!!localStorage.getItem('hl_open_read')}
     try{await Cloud.pull()}catch(e){const c=localStorage.getItem('hl_cloud_cache_'+me.id);if(c){S=migrate(JSON.parse(c));toast('目前離線，顯示上次同步的資料',3500)}else throw e}
-    render();
+    render();welcomeShow();
   }catch(e){console.error(e);BOOT_VIEW=loginView('連線失敗：'+esc(e.message||''));render()}
 }
 if(CLOUD){Cloud.init();SB.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY'){NEED_PW=true;boot()}})}
