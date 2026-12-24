@@ -26,6 +26,8 @@ const MAP=[
   {kind:'fin.entry',path:'fin.entries',grp:()=>'fin'},
   {kind:'info.post',path:'info.posts',grp:()=>'info'},
 ];
+/* 粉專小幫手的連線金鑰放在 center.cfg（組負責人以上可讀），不放 info.cfg（一般成員也可讀）。
+   舊資料還在 info.cfg 時先照舊保留（fbLegacy），等最高管理員登入時搬過去。 */
 const SINGLE=[
   {kind:'edu.cfg',id:'draw',pick:S=>omit(S.edu.draw,['rows']),put:(S,d)=>Object.assign(S.edu.draw,d),grp:'edu'},
   {kind:'edu.cfg',id:'duty',pick:S=>omit(S.edu.duty,['rows']),put:(S,d)=>Object.assign(S.edu.duty,d),grp:'edu'},
@@ -34,8 +36,8 @@ const SINGLE=[
   {kind:'edu.cfg',id:'daily',pick:S=>S.edu.daily||{},put:(S,d)=>{S.edu.daily=Object.assign(S.edu.daily||{},d)},grp:'edu'},
   {kind:'edu.cfg',id:'plan',pick:S=>S.edu.plan,put:(S,d)=>Object.assign(S.edu.plan,d),grp:'edu'},
   {kind:'fin.cfg',id:'main',pick:S=>({opening:S.fin.opening,cats:S.fin.cats,checks:S.fin.checks||{},bdays:S.fin.bdays||[],bdayDates:S.fin.bdayDates||{},bdayDone:S.fin.bdayDone||{}}),put:(S,d)=>Object.assign(S.fin,d),grp:'fin'},
-  {kind:'info.cfg',id:'main',pick:S=>({banned:S.info.banned,alts:S.info.alts,cats:S.info.cats,fbUrl:S.info.fbUrl||'',mobile:S.info.mobile||{target:'',months:{}},maudit:S.info.maudit||{},fbAuto:S.info.fbAuto||{url:'',key:'',page:'',ai:false},voice:S.info.voice||'',canva:S.info.canva||[],autoAlex:S.info.autoAlex!==false,shareSrc:S.info.shareSrc||'',shareSeen:S.info.shareSeen||{},videos:(S.info.videos||[]).slice(-60)}),put:(S,d)=>Object.assign(S.info,d),grp:'info'},
-  {kind:'center.cfg',id:'main',pick:S=>({gsheet:S.settings.gsheet,gcal:S.settings.gcal}),put:(S,d)=>{if(d.gsheet)S.settings.gsheet=d.gsheet;if(d.gcal)S.settings.gcal=d.gcal},grp:null},
+  {kind:'info.cfg',id:'main',pick:S=>({banned:S.info.banned,alts:S.info.alts,cats:S.info.cats,fbUrl:S.info.fbUrl||'',mobile:S.info.mobile||{target:'',months:{}},maudit:S.info.maudit||{},...(S.info.fbLegacy?{fbAuto:S.info.fbAuto}:{}),voice:S.info.voice||'',canva:S.info.canva||[],autoAlex:S.info.autoAlex!==false,shareSrc:S.info.shareSrc||'',shareSeen:S.info.shareSeen||{},videos:(S.info.videos||[]).slice(-60)}),put:(S,d)=>{Object.assign(S.info,d);S.info.fbLegacy=!!(d.fbAuto&&d.fbAuto.key)},grp:'info'},
+  {kind:'center.cfg',id:'main',pick:S=>({gsheet:S.settings.gsheet,gcal:S.settings.gcal,...(S.info.fbLegacy?{}:{fbAuto:S.info.fbAuto})}),put:(S,d)=>{if(d.gsheet)S.settings.gsheet=d.gsheet;if(d.gcal)S.settings.gcal=d.gcal;if(d.fbAuto&&(d.fbAuto.key||!S.info.fbLegacy))S.info.fbAuto=d.fbAuto},grp:null},
 ];
 const PII=['phone','note'];
 function toRecords(S){
@@ -103,6 +105,7 @@ const Cloud={
   async pull(){
     const rows=[];for(let from=0;;from+=1000){const{data,error}=await SB.from('records').select('kind,id,owner_group,data,created_by,created_at').order('kind').order('id').range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
     S=fromRecords(rows);Sync.reset(S);
+    if(S.info.fbLegacy&&ME&&ME.role==='admin'&&!this.moved){this.moved=true;S.info.fbLegacy=false;Sync.schedule()}
     const{data:gs}=await SB.from('group_state').select('*');LOCKS=Object.fromEntries((gs||[]).map(g=>[g.group_key,g.locked]));S.team.locked=LOCKS;
     cacheLocal();setSyncBadge('ok');return S},
   async profiles(){const{data,error}=await SB.from('profiles').select('*').order('created_at');if(error)throw error;return data},

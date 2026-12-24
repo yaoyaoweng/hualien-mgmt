@@ -131,9 +131,9 @@ function loginView(msg){return`<div class="auth"><div class="auth-card"><div cla
   <label class="f"><span>Email</span><input id="li_e" type="email" autocomplete="username"></label>
   <label class="f"><span>密碼</span><input id="li_p" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></label>
   <button class="btn p wide" onclick="doLogin()">登入</button>
-  <p class="mute center"><a href="#" onclick="forgotPw();return false">忘記密碼</a>・帳號由管理員邀請開通</p></div></div>`}
+  <p class="mute center"><a href="#" onclick="forgotPw();return false">忘記密碼</a>・帳號由單位主管邀請開通</p></div></div>`}
 async function doLogin(){const e=$('#li_e').value.trim(),p=$('#li_p').value;if(!e||!p){toast('請輸入 Email 與密碼');return}try{await Cloud.signIn(e,p);await boot()}catch(err){toast(/Invalid login/i.test(err.message)?'Email 或密碼不正確':err.message)}}
-function forgotPw(){form('重設密碼',[{k:'email',label:'Email',type:'email',req:1}],{},o=>{Cloud.resetPw(o.email).then(()=>{closeModal();toast('已寄出重設密碼信，請到信箱點連結',4000)}).catch(e=>toast(e.message));return false})}
+function forgotPw(){form('重設密碼',[{k:'email',label:'Email',type:'email',req:1}],{},o=>{Cloud.resetPw(o.email).then(()=>{closeModal();toast('已寄出重設密碼信，請到信箱點連結。沒收到的話，請向單位主管要「重設密碼連結」',6000)}).catch(()=>toast('重設信寄不出去，請向單位主管要「重設密碼連結」',6000));return false})}
 function setPwView(){return`<div class="auth"><div class="auth-card"><h2>設定你的密碼</h2><p class="mute">歡迎加入！請設定登入密碼（至少 8 碼）。</p><label class="f"><span>新密碼</span><input id="sp1" type="password" autocomplete="new-password"></label><label class="f"><span>再輸入一次</span><input id="sp2" type="password" autocomplete="new-password"></label><button class="btn gold wide" onclick="doSetPw()">完成</button></div></div>`}
 async function doSetPw(){const a=$('#sp1').value,b=$('#sp2').value;if(a.length<8){toast('密碼至少 8 碼');return}if(a!==b){toast('兩次密碼不一樣');return}try{await Cloud.setPw(a);NEED_PW=false;history.replaceState(null,'',location.pathname);toast('密碼已設定');await boot()}catch(e){toast(e.message)}}
 function claimView(){return`<div class="auth"><div class="auth-card"><h2>系統初始化</h2><p>系統還沒有最高管理員。如果你是單位主管，請按下面按鈕，把這個帳號設為最高管理員。</p><p class="mute">只有第一次能領取，之後由管理員在「帳號管理」指派。</p><button class="btn gold wide" onclick="doClaim()">我是單位主管，設為最高管理員</button><button class="btn wide" style="margin-top:8px" onclick="Cloud.signOut()">登出</button></div></div>`}
@@ -306,12 +306,12 @@ function teamLocalView(){
 let PROFILES=null;
 function accountsView(){
   if(!PROFILES){Cloud.profiles().then(p=>{PROFILES=p;render()}).catch(e=>toast(e.message));return'<div class="mute">讀取帳號中…</div>'}
-  const roleOpt=(p)=>`<select onchange="roleChange('${p.id}',this.value)" ${p.id===ME.id?'disabled':''}>${[['admin','最高管理員'],['leader','組負責人'],['member','一般成員']].map(([v,l])=>`<option value="${v}"${p.role===v?' selected':''}>${l}</option>`).join('')}</select>`;
-  let h=`<div class="note">新增成員：到 Supabase 後台「Authentication → Users → Invite user」輸入 Email 寄出邀請。對方設定密碼登入後，會出現在下面清單（預設為一般成員），再由你指定角色與組別。</div>`;
-  h+=table(['成員','Email','角色','組別','職稱','狀態',''],PROFILES.map(p=>[`<b>${esc(p.display_name||'（未填）')}</b>${p.id===ME.id?' <span class="tag gold">你</span>':''}`,esc(p.email||''),roleOpt(p),
-    p.role==='leader'?`<select onchange="setAcct('${p.id}',{group_key:this.value})">${GK.map(k=>`<option value="${k}"${p.group_key===k?' selected':''}>${GROUPS[k].name}</option>`).join('')}</select>`:'—',
+  const roleOpt=(p)=>`<select style="min-width:124px" onchange="roleChange('${p.id}',this.value)" ${p.id===ME.id?'disabled':''}>${[['admin','最高管理員'],['leader','組負責人'],['member','一般成員']].map(([v,l])=>`<option value="${v}"${p.role===v?' selected':''}>${l}</option>`).join('')}</select>`;
+  let h=invBar();
+  h+=table(['成員','角色','組別','職稱','狀態',''],PROFILES.map(p=>[`<b>${esc(p.display_name||'（未填）')}</b>${p.id===ME.id?' <span class="tag gold">你</span>':''}<br><small class="mute" style="word-break:break-all">${esc(p.email||'')}</small>`,roleOpt(p),
+    p.role==='leader'?`<select style="min-width:136px" onchange="setAcct('${p.id}',{group_key:this.value})">${GK.map(k=>`<option value="${k}"${p.group_key===k?' selected':''}>${GROUPS[k].name}</option>`).join('')}</select>`:'—',
     `<input value="${esc(p.title||'')}" placeholder="主委／副主委" style="width:110px" onchange="setAcct('${p.id}',{title:this.value.trim()})">`,
-    p.active?'<span class="tag ok">啟用</span>':'<span class="tag bad">停用</span>',p.id===ME.id?'':`<button class="btn sm" onclick="setAcct('${p.id}',{active:${!p.active}})">${p.active?'停用':'啟用'}</button>`]));
+    invState(p),p.id===ME.id?'':invOps(p)+(invPending(p.id)&&p.active?'':`<button class="btn sm" onclick="setAcct('${p.id}',{active:${!p.active}})">${p.active?'停用':'啟用'}</button>`)]));
   h+=`<div class="sec-h">組別編輯鎖定</div><div class="bar">${GK.map(k=>`<button class="btn sm${S.team.locked[k]?' warn-b':''}" onclick="toggleLock('${k}')">${S.team.locked[k]?I('lock',13):''}${GROUPS[k].name}</button>`).join('')}</div><p class="mute">鎖定後該組負責人暫時不能新增或修改資料（資料庫端阻擋）。</p>`;
   return h}
 function roleChange(id,role){if(role!=='leader'){setAcct(id,{role,group_key:null});return}
@@ -673,6 +673,7 @@ async function boot(){
   if(KEY_ERR){BOOT_VIEW=`<div class="auth"><div class="auth-card"><h2>設定錯誤</h2><p>config.js 放了 Secret／service_role 金鑰。這把金鑰能繞過所有權限，<b>絕對不能放在網頁裡</b>。</p><p>請立刻到 Supabase 後台 Settings → API Keys 把這把 Secret key 作廢重建，再把 config.js 改成 Publishable key。</p></div></div>`;render();return}
   if(!CLOUD){await Prefs.load();voStartRoute();await Portraits.loadAll(PEOPLE);render();return}
   try{
+    if(JOIN){BOOT_VIEW=await joinView();render();return}
     const ses=await Cloud.session();
     if(!ses){BOOT_VIEW=loginView();render();return}
     if(NEED_PW){BOOT_VIEW=setPwView();render();return}
@@ -683,7 +684,7 @@ async function boot(){
     setRole(roleFromProfile(me));
     await Prefs.load();voStartRoute();await Portraits.loadAll(PEOPLE);
     try{await Cloud.pull()}catch(e){const c=localStorage.getItem('hl_cloud_cache_'+me.id);if(c){S=migrate(JSON.parse(c));toast('目前離線，顯示上次同步的資料',3500)}else throw e}
-    render();
+    render();welcomeShow();
   }catch(e){console.error(e);BOOT_VIEW=loginView('連線失敗：'+esc(e.message||''));render()}
 }
 if(CLOUD){Cloud.init();SB.auth.onAuthStateChange((ev)=>{if(ev==='PASSWORD_RECOVERY'){NEED_PW=true;boot()}})}
