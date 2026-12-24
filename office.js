@@ -164,8 +164,14 @@ function voShow(id){if(id&&!VO_ROOM[id])return;if(R!=='office'||Vo3.on())return 
   const n=$('.vo-strip'),b=n.querySelector('.on');n.scrollLeft=b.offsetLeft-(n.clientWidth-b.offsetWidth)/2;if(f)b.focus({preventScroll:true});
   const top=n.getBoundingClientRect().top;if(top<0||top>innerHeight*.6)scrollTo(0,scrollY+top-70); // 從下方卡片點進來時，把畫面帶回上面
   voMount()}
+/* 全景底圖預載：載好前名牌先隱藏、顯示骨架提示，不出現米色空白底加浮動名牌 */
+let voBgOk='';
+function voPreload(){const stage=$('.vo-stage');if(!stage)return;const url=`office/v2/overview-${VO_EXT.tod()}.webp`;
+  const done=()=>{voBgOk=url;const s=$('.vo-stage');if(s){s.classList.remove('vo-loading');const k=s.querySelector('.vo-skel');if(k)k.remove()}};
+  if(voBgOk===url)return done();
+  const im=new Image();im.onload=done;im.onerror=()=>{const f=new Image();f.onload=done;f.onerror=done;f.src=VO_IMG};im.src=url}
 /* 每次重畫後接上：全景放回場景；房間則接滑動手勢、補人物、先載好前後兩間 */
-function voMount(){if(!VO_AT||Vo3.on())return VoScene.mount();const el=$('.vo-ri');if(!el)return;const at=VO_AT;
+function voMount(){if(!VO_AT||Vo3.on()){VoScene.mount();voPreload();return}const el=$('.vo-ri');if(!el)return;const at=VO_AT;
   let t=null;el.ontouchstart=e=>{t=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null};el.ontouchend=e=>{if(!t)return;const q=e.changedTouches[0],dx=q.clientX-t[0],dy=q.clientY-t[1];t=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5)voShow(voStep(dx<0?1:-1))};
   const s=voPid(VO_ROOM[at]);if(s&&!Poses.data[s])Poses.loadAll().then(()=>{if(VO_AT===at&&Poses.data[s]&&el.isConnected&&!el.querySelector('.vo-in'))el.querySelector('.vo-rm-en').insertAdjacentHTML('beforebegin',voInside(s))});
   for(const d of[1,-1]){const r=VO_ROOM[voStep(d)];if(r)new Image().src=r.interior}}
@@ -181,7 +187,7 @@ function voView(){if(VO_AT)return voRoom(VO_ROOM[VO_AT]);const has=Object.keys((
   const hs=r=>{const st=r.slot?voStatus(r.slot):null,wk=r.slot?voWork(r.slot).list[0]:null;const b=voBadge(r);
     return`<button class="vo-hs" data-room="${r.id}" style="left:${r.x}%;top:${r.y}%;--ac:${r.accent};--dx:${(r.lx-r.x).toFixed(2)};--dy:${((r.ly-r.y)*VO_H/VO_W).toFixed(2)}" onclick="voShow('${r.id}')" aria-label="${esc(r.name)}${st?'，'+esc(st[1]):''}"${wk?` title="${esc(wk.tag+'：'+wk.text)}"`:''}>
       <span class="vo-pill"><span class="vo-hs-a">${voHead(r,26)}${st?`<i class="vo-dot ${st[0]}"></i>`:''}</span><span class="vo-hs-t"><b>${esc(voTitle(r))}${wk?`<u class="k-${wk.kind}">${esc(voShort(r.slot))}</u>`:''}</b><small>${esc(r.en)}</small></span>${b?`<span class="vo-bd">${b}</span>`:''}</span></button>`};
-  return`<div class="vo-scroll" tabindex="0" aria-label="辦公室全景，手機可左右滑動"><div class="vo-stage" style="aspect-ratio:${VO_W}/${VO_H}"><div id="voScene"></div>
+  return`<div class="vo-scroll" tabindex="0" aria-label="辦公室全景，手機可左右滑動"><div class="vo-stage vo-loading" style="aspect-ratio:${VO_W}/${VO_H}"><div id="voScene"></div><div class="vo-skel" aria-hidden="true">全景載入中…</div>
     ${VO_ROOMS.map(hs).join('')}</div></div>
   <p class="mute vo-tip">點房間或上面的按鈕，直接切換到那一間<span class="vo-swipe">，左右滑動看全景</span>${has?'。人物動作是情境動畫，工作狀態以名牌與下方標籤為準':''}</p>`}
 function vOffice(){const t=today(),pf=Prefs.get('_prefs')||{},tod=VO_EXT.tod(),wx=VO_EXT.weather(),fs=VO_EXT.festival();
