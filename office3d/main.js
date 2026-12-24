@@ -2,11 +2,11 @@
    資料與權限一律用 office.js 的 voWork()／voSummary()／voOpen()，這裡不另外讀寫資料。
    名牌上的狀態與房間螢幕＝系統真實紀錄；走動和對話＝情境動畫（依有沒有待辦決定坐著工作或走動，對話內容在 talk.js）。 */
 import * as T from './three.office.min.js';
-import {buildWorld,NAV,ROOM,BOUND,SEATS} from './world.js?v=2.49.1';
-import {makeLights} from './light.js?v=2.49.1';
-import {makePerson} from './people.js?v=2.49.1';
-import {Talk} from './talk.js?v=2.49.1';
-import {makeDecor} from './decor.js?v=2.49.1';
+import {buildWorld,NAV,ROOM,BOUND,SEATS} from './world.js';
+import {makeLights} from './light.js';
+import {makePerson} from './people.js';
+import {Talk} from './talk.js';
+import {makeDecor} from './decor.js';
 const PI=Math.PI,{clamp,lerp}=T.MathUtils,rand=(a,b)=>a+Math.random()*(b-a),pick=L=>L[Math.floor(Math.random()*L.length)];
 const lite=()=>matchMedia('(max-width:820px),(pointer:coarse)').matches;
 
@@ -71,8 +71,7 @@ function create(){
   /* ---------- 日常對話：同一時間只有一組，一次只有一個人開口 ---------- */
   let coffee=false,brewAt=0; // 自己手上有沒有咖啡；什麼時候開始煮
   let chat=null,chatAt=rand(3,5),soloAt=rand(9,14);
-  const speak=(p,t)=>{if(!p.say&&slots.filter(s=>P[s].say).length>=3)return; // 同時最多 3 個泡泡，避免蓋滿名牌
-    p.say=t;p.sayT=clock+1.5+t.length*.15;bubble(p.slot)},hush=p=>{if(p.say){p.say='';bubble(p.slot)}};
+  const speak=(p,t)=>{p.say=t;p.sayT=clock+1.5+t.length*.15;bubble(p.slot)},hush=p=>{if(p.say){p.say='';bubble(p.slot)}};
   const roomOf=(x,z)=>Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return x>q[0]&&x<q[2]&&z>q[1]&&z<q[3]});
   /* 同事座位旁邊、看得到對方臉的空位 */
   const beside=h=>{let best=null,bs=9;const rm=roomOf(h.x,h.z);for(let i=0;i<24;i++)for(const r of[1.3,1.55,1.8]){const a=i*PI/12,x=h.x+Math.sin(a)*r,z=h.z+Math.cos(a)*r;if(!NAV.free(x,z)||roomOf(x,z)!==rm||all.some(q=>q!==h&&Math.hypot(q.x-x,q.z-z)<.8))continue;const d=h.sitT?Math.abs(Math.atan2(Math.sin(a-h.yaw),Math.cos(a-h.yaw))):.5;if(d>1.45)continue;const k=Math.max(0,d-.7)*2+Math.max(0,.5-d)+(r-1.3);if(k<bs){bs=k;best=[x,z,a+PI,'stand','idle']}}return best};
@@ -102,12 +101,11 @@ function create(){
   const bubble=s=>{const e=pl[s],t=P[s].say||'';e.classList.toggle('say',!!t);let q=e.querySelector('q');if(t){if(!q){q=document.createElement('q');e.append(q)}q.textContent=t}else if(q)q.remove();e._w=e.offsetWidth;dirty=true};
   const v=new T.Vector3();const put=(e,x,y,z,show)=>{v.set(x,y,z).project(cam);const on=show&&v.z<1&&Math.abs(v.x)<1.05&&v.y<1.05&&v.y>-1.05;if(e._on!==on){e._on=on;e.style.display=on?'':'none';if(on)e._w=e.offsetWidth}if(on){const hw=(e._w||60)/2+6,px=Math.round(clamp((v.x+1)*w/2,hw,w-hw)*10)/10,py=Math.round((1-v.y)*h*5)/10;e.style.transform=`translate(${px}px,${py}px) translate(-50%,-100%)`;e._x=px;e._y=py;e._z=v.z}};
   const labels=()=>{const D=cam.position.distanceTo(ctl.target),near=D<16,far=D>home().d*.8;lay.classList.toggle('near',near);lay.classList.toggle('far',far);
-    if(lay._far!==far){lay._far=far;requestAnimationFrame(()=>{for(const s of slots)pl[s]._w=pl[s].offsetWidth;for(const k in rl){rl[k]._w=rl[k].offsetWidth;rl[k]._h=rl[k].offsetHeight}dirty=true})} // 分級顯示切換後名牌寬度變了，重測避讓才準
     for(const r of VO_ROOMS){const L=ROOM[r.id].label;put(rl[r.id],L[0],L[1],L[2],!walk&&(!near||focus===r.id))}
     put(cafeL,4.85,1.62,-3,cafeTag());
     const T0=slots.map(s=>{const p=P[s];put(pl[s],p.x,lerp(p.H+.22,p.H-.28,p.sit),p.z,true);return pl[s]}).filter(e=>e._on).sort((a,b)=>b._y-a._y);
     // 兩個名牌太近時，後面那個往上讓開
-    T0.forEach((e,i)=>{let up=0;for(let j=0;j<i;j++){const o=T0[j],hw=((o._w||90)+(e._w||90))/2;if(Math.abs(o._x-e._x)<hw&&Math.abs(o._y-o._u-(e._y-up))<38)up=e._y-(o._y-o._u)+40}const top=walk?138:92;if(e._y-up<top&&e._x+(e._w||90)/2>w-250&&P[slots.find(s=>pl[s]===e)].say)up=e._y-top; // 對話泡泡不躲到右上角按鈕底下
+    T0.forEach((e,i)=>{let up=0;for(let j=0;j<i;j++){const o=T0[j],hw=((o._w||90)+(e._w||90))/2;if(Math.abs(o._x-e._x)<hw&&Math.abs(o._y-o._u-(e._y-up))<34)up=e._y-(o._y-o._u)+36}const top=walk?138:92;if(e._y-up<top&&e._x+(e._w||90)/2>w-250&&P[slots.find(s=>pl[s]===e)].say)up=e._y-top; // 對話泡泡不躲到右上角按鈕底下
       e._u=up;if(up)e.style.transform=`translate(${e._x}px,${e._y-up}px) translate(-50%,-100%)`;e.style.zIndex=String(Math.round((1-e._z)*1e4))});
     // 房間名牌被人物名牌蓋住時，先上下挪一點；挪不開才收起來（人物名牌已看得出是哪一間）
     const near2=(a,b)=>Math.abs(a._x-b._x)<((a._w||90)+(b._w||60))/2-4;
@@ -143,8 +141,8 @@ function create(){
       `<div class="v3-ca">${ok.slice(0,3).map((a,i)=>`<button class="btn sm" data-i="${i}">${esc(a[0].replace('（3D）',''))}</button>`).join('')}<button class="btn sm pri" data-i="more">全部功能</button></div>`;
     card.hidden=false;card.querySelector('.v3-x').onclick=()=>{close();if(!walk)goView(home())};card.querySelectorAll('.v3-ca button').forEach(b=>b.onclick=()=>{if(b.dataset.i==='more')voOpen(id);else{const[,ro,tk,tv]=ok[+b.dataset.i];voGo(ro,tk,tv)}});dirty=true};
   const close=()=>{focus=null;card.hidden=true;dirty=true};
-  const openRoom=id=>{info(id);if(walk)return;const[x,y,z,d]=ROOM[id].view;goView({t:new T.Vector3(x,y,z+(w/h<1.2?.6:0)),d:d*(w/h>1.2?1.12:1.38),p:.88,a:x*-.018})}; // 距離略增，標籤不貼邊被裁切
-  const openPerson=s=>{const p=P[s],r=VO_ROOMS.find(r=>r.slot===s);info(r.id);if(!walk)goView({t:new T.Vector3(p.x,1,p.z),d:w/h>1.2?8.4:10,p:1,a:clamp(p.sit>.5?Math.sin(p.yaw)*.75:0,-.9,.9)});if(motion()&&!p.chat&&!p.path&&!p.slide){speak(p,Talk.hello(X.tod));if(p.act!=='type'&&p.act!=='wave'){p.keep=p.act;p.act='wave';p.greet=clock+2.2}}};
+  const openRoom=id=>{info(id);if(walk)return;const[x,y,z,d]=ROOM[id].view;goView({t:new T.Vector3(x,y,z+(w/h<1.2?.6:0)),d:d*(w/h>1.2?1:1.25),p:.88,a:x*-.018})};
+  const openPerson=s=>{const p=P[s],r=VO_ROOMS.find(r=>r.slot===s);info(r.id);if(!walk)goView({t:new T.Vector3(p.x,1,p.z),d:w/h>1.2?7.5:9,p:1,a:clamp(p.sit>.5?Math.sin(p.yaw)*.75:0,-.9,.9)});if(motion()&&!p.chat&&!p.path&&!p.slide){speak(p,Talk.hello(X.tod));if(p.act!=='type'&&p.act!=='wave'){p.keep=p.act;p.act='wave';p.greet=clock+2.2}}};
 
   /* ---------- 自己的角色 ---------- */
   let me=P.me;const LK=['me','me2','me3'];const setLook=(k,keep)=>{if(!LK.includes(k)||me.look0===k)return;const n=makePerson(k);n.slot='me';n.look0=k;scene.remove(me.root);scene.add(n.root);all[all.indexOf(me)]=n;n.work=me.work;n.set(me.x,me.z,me.yaw);n.sit=n.sitT=me.sitT;n.act=me.act;n.spot=me.spot;n.up=me.up;n.sip=me.sip-me.t+n.t;P.me=me=n;me.pose(.03);deco.hat(me);dirty=true;if(keep)Prefs.put('_prefs',{...(Prefs.get('_prefs')||{}),voMe:k}).catch(()=>{})};me.look0='me';
@@ -179,8 +177,7 @@ function create(){
     for(const q of SEATS)if(can(q)||onIt(q))chk(q,q[0],q.h+.06,q[1]);if(walk||focus==='lounge')chk('cafe',4.85,1.22,-2.95);return hit};
   cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)return;const b=cv.getBoundingClientRect(),q=walk||focus?seatAt(e.clientX-b.left,e.clientY-b.top):null;if(q!==hot){hot=q;cv.style.cursor=q?'pointer':'';dirty=true}});
 
-  const setWalk=(on,keep)=>{walk=on;close();if(on)zone=roomOf(me.x,me.z)||''; // 進走動先關詳情卡，zones 不要馬上重開同一間的卡
-    const b=el.querySelector('[data-a=walk]');b.classList.toggle('on',on);b.textContent=on?'離開走動':'走進去';el.querySelector('[data-a=look]').hidden=!on;ctl.minAzimuthAngle=-Infinity;ctl.maxAzimuthAngle=Infinity;
+  const setWalk=(on,keep)=>{walk=on;close();const b=el.querySelector('[data-a=walk]');b.classList.toggle('on',on);b.textContent=on?'離開走動':'走進去';el.querySelector('[data-a=look]').hidden=!on;ctl.minAzimuthAngle=-Infinity;ctl.maxAzimuthAngle=Infinity;
     close2=false;if(on){if(!keep&&onIt(MINE))meGo(-4.1,-4.6);goView({t:new T.Vector3(me.x,1.25,me.z),d:7.5,p:1.02,a:0});say(LT?'點地板走過去，點椅子坐下，兩指可轉動視角':'點地板或按方向鍵走動，點椅子坐下，拖曳可轉動視角')}else goView(home());bar()};
   const keys={};cv.addEventListener('keydown',e=>{const k={ArrowUp:'u',w:'u',ArrowDown:'d',s:'d',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'}[e.key];if(k&&walk){keys[k]=1;e.preventDefault()}});addEventListener('keyup',e=>{const k={ArrowUp:'u',w:'u',ArrowDown:'d',s:'d',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'}[e.key];if(k)keys[k]=0});cv.addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
   const drive=()=>{const x=(keys.r?1:0)-(keys.l?1:0),y=(keys.d?1:0)-(keys.u?1:0);if(!x&&!y){if(me.keyed){me.keyed=false;me.path=null}return}if(me.sitT)return stand();if(me.slide)return;if(brewAt||me.spot){brewAt=0;me.spot=null;bar()}const a=Math.atan2(cam.position.x-ctl.target.x,cam.position.z-ctl.target.z),l=Math.hypot(x,y),dx=(x*Math.cos(a)+y*Math.sin(a))/l,dz=(-x*Math.sin(a)+y*Math.cos(a))/l;
@@ -192,7 +189,7 @@ function create(){
   cv.addEventListener('pointerdown',e=>{ctl.enableZoom=true;dn=dn?null:{x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId};cv.focus({preventScroll:true})});el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')ctl.enableZoom=false});
   addEventListener('pointerup',e=>{const d=dn;if(!d||e.pointerId!==d.id){dn=null;return}dn=null;if(e.target!==cv||Math.hypot(e.clientX-d.x,e.clientY-d.y)>7||performance.now()-d.t>500)return;tap(e.clientX,e.clientY)});
   const tap=(cx,cy)=>{const b=cv.getBoundingClientRect(),x=cx-b.left,y=cy-b.top;let hit=null,bd=1e9;for(const s of slots){const p=P[s];v.set(p.x,p.H*(.55-.12*p.sit),p.z);const dist=cam.position.distanceTo(v);v.project(cam);const px=(v.x+1)*w/2,py=(1-v.y)*h/2,r=Math.max(16,.62*h/(2*Math.tan(cam.fov*PI/360))/dist),q=Math.hypot(px-x,(py-y)*.6);if(q<r&&q<bd){bd=q;hit=s}}if(hit)return openPerson(hit);const q=seatAt(x,y);if(q)return q==='cafe'?goCafe():sitOn(q);
-    ray.setFromCamera(nd.set(x/w*2-1,1-y/h*2),cam);const o=ray.ray.intersectPlane(fl,v);if(!o)return;const X0=o.x,Z0=o.z,r=Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return X0>q[0]&&X0<q[2]&&Z0>q[1]-.6&&Z0<q[3]});if(!walk&&r&&r!==focus)return openRoom(r);close();if(X0>BOUND[0]&&X0<BOUND[2]&&Z0>BOUND[1]&&Z0<BOUND[3])meGo(X0,Z0)}; // 點空白處先收詳情卡，再移動角色
+    ray.setFromCamera(nd.set(x/w*2-1,1-y/h*2),cam);const o=ray.ray.intersectPlane(fl,v);if(!o)return;const X0=o.x,Z0=o.z,r=Object.keys(ROOM).find(k=>{const q=ROOM[k].r;return X0>q[0]&&X0<q[2]&&Z0>q[1]-.6&&Z0<q[3]});if(!walk&&r&&r!==focus)return openRoom(r);if(X0>BOUND[0]&&X0<BOUND[2]&&Z0>BOUND[1]&&Z0<BOUND[3])meGo(X0,Z0)};
   el.querySelector('.v3-btns').onclick=e=>{const a=e.target.dataset.a;if(a==='walk')setWalk(!walk);else if(a==='look')setLook(LK[(LK.indexOf(me.look0)+1)%LK.length],true);else if(a==='home'){if(walk)setWalk(false);else{close();goView(home())}}else if(a){const d=cam.position.clone().sub(ctl.target),k=clamp(d.length()*(a==='in'?.72:1.38),ctl.minDistance,ctl.maxDistance);d.setLength(k);fly={p0:cam.position.clone(),t0:ctl.target.clone(),p1:ctl.target.clone().add(d),t1:ctl.target.clone(),k:0,ms:350}}};
   let hintT=0;const say=(t,ms=5200)=>{hint.textContent=t;hint.classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>hint.classList.remove('on'),ms)};
   ctl.addEventListener('change',()=>dirty=true);
