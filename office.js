@@ -100,7 +100,7 @@ const Vo3={m:null,bad:false,
   /* 從哪裡點「喝杯咖啡」都會到 3D 版，自己的角色走去咖啡吧 */
   async cafe(){closeModal();if(R==='office'&&this.on()&&this.x)return this.x.goCafe();this.todo=1;if(R!=='office')go('office');if(!this.on())await setPref({voView:'3d'})},
   async mount(){const s=$('#vo3');if(!s)return;try{this.m=this.m||await import('./office3d/main.js?v=2.49.1');const now=$('#vo3');if(now){this.x=this.m.mount(now);if(this.todo){this.todo=0;this.x.goCafe()}}}
-    catch(e){console.warn('3D 版載入失敗，改用高清全景',e);this.bad=true;if(R==='office'){toast('這台裝置開不了 3D 版，已改用高清全景');render()}}}};
+    catch(e){console.warn('3D 版載入失敗，改用高清全景',e);this.bad=true;if(R==='office'){toast('3D 版載入失敗：'+(e&&e.message||e));render()}}}};
 function voBadge(r){if(!r.slot||!voLead())return 0;const k=voTasks(r.slot);return r.slot==='athena'?(ROLE==='boss'?k.review:0)+k.overdue:k.overdue+k.back}
 function voHonor(){const m=ym();const hm=S.biz.months[m]?m:shiftM(m,-1);const hb=S.biz.months[hm];
   if(!hb||!((hb.strong||[])[0]?.dept||(hb.elite||[])[0]?.name))return[`${+hm.slice(5)} 月榮耀榜尚未公布`];
