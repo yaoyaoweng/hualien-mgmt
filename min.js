@@ -237,5 +237,5 @@ async function minutesDocx(id){const x=minNorm(minList().find(m=>m.id===id));con
     dl(`經管事業部會議記錄-${y-1911}_${m}.docx`,new Blob([out],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}));toast('已產生 Word')}
   catch(e){console.warn(e);toast('產生失敗，請檢查內容後再試')}}
 function minutesToTasks(id){const x=minNorm(minList().find(m=>m.id===id));const td=parseTodos(x.todos||'');if(!td.length){toast('沒有待辦事項');return}
-  form('待辦轉成任務（'+td.length+' 項）',[{k:'group',label:'交辦給哪一組',type:'select',opts:GK.map(k=>[k,GROUPS[k].name])}],{group:'fin'},o=>{for(const t of td)S.tasks.push({id:uid(),title:t.text,group:o.group,owner:t.owner,due:t.due,status:'待辦',pri:'一般',note:'來自會議記錄：'+(x.subject||''),created:today(),updated:Date.now()});log('會議記錄轉任務 '+td.length+' 項');toast('已建立 '+td.length+' 個任務')})}
+  form('待辦轉成任務（'+td.length+' 項）',[{k:'groups',label:'交辦給哪一組（可以選好幾組）',type:'multi',opts:GK.map(k=>[k,GROUPS[k].name]),req:1}],{groups:['fin']},o=>{for(const t of td)taskAdd(o.groups,{title:t.text,owner:t.owner,due:t.due,note:'來自會議記錄：'+(x.subject||'')});log('會議記錄轉任務 '+td.length+' 項');toast('已建立 '+td.length*o.groups.length+' 個任務')})}
 function parseTodos(t){return splitLines(t).map(l=>{const[a,b,c]=l.split(/[｜|]/).map(s=>s.trim());return{text:a||'',owner:b||'',due:/^\d{4}-\d{2}-\d{2}$/.test(c||'')?c:''}}).filter(x=>x.text)}

@@ -10,13 +10,15 @@ function form(title,fields,data,onSave,extra){
   data=data||{};
   const f=fd=>{const v=data[fd.k]??fd.def??'';const id='f_'+fd.k;let inp;
     if(fd.type==='select')inp=`<select id="${id}">${fd.opts.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o];return`<option value="${esc(val)}"${String(val)===String(v)?' selected':''}>${esc(lab)}</option>`}).join('')}</select>`;
+    else if(fd.type==='multi')return`<div class="f" id="${id}"><span>${esc(fd.label)}${fd.req?' *':''}</span><div class="pick">${fd.opts.map(([val,lab])=>`<label><input type="checkbox" value="${esc(val)}"${[].concat(v).includes(val)?' checked':''}>${esc(lab)}</label>`).join('')}</div></div>`;
     else if(fd.type==='textarea')inp=`<textarea id="${id}" rows="${fd.rows||3}" placeholder="${esc(fd.ph||'')}">${esc(v)}</textarea>`;
     else inp=`<input id="${id}" type="${fd.type||'text'}" value="${esc(v)}" placeholder="${esc(fd.ph||'')}"${fd.type==='number'?' inputmode="decimal" step="any"':''}${fd.list?` list="dl_${fd.k}"`:''}>${fd.list?`<datalist id="dl_${fd.k}">${fd.list.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`:''}`;
     return`<label class="f"><span>${esc(fd.label)}${fd.req?' *':''}</span>${inp}</label>`};
   let body='',i=0;while(i<fields.length){const a=fields[i];if(a.half&&fields[i+1]&&fields[i+1].half){body+=`<div class="row2">${f(a)}${f(fields[i+1])}</div>`;i+=2}else{body+=f(a);i++}}
   modal(`<h2>${esc(title)}</h2>${body}<div class="acts">${extra||''}<span style="flex:1"></span><button class="btn" data-x="cancel">取消</button><button class="btn p" data-x="ok">儲存</button></div>`,m=>{
     m.querySelector('[data-x=cancel]').onclick=closeModal;
-    m.querySelector('[data-x=ok]').onclick=()=>{const out={};for(const fd of fields){let v=m.querySelector('#f_'+fd.k).value;if(fd.type==='number')v=v===''?'':Number(v);else v=v.trim?v.trim():v;if(fd.req&&(v===''||v==null)){toast('請填寫「'+fd.label+'」');return}out[fd.k]=v}
+    m.querySelector('[data-x=ok]').onclick=()=>{const out={};for(const fd of fields){if(fd.type==='multi'){out[fd.k]=[...m.querySelectorAll('#f_'+fd.k+' input:checked')].map(a=>a.value);if(fd.req&&!out[fd.k].length){toast('請選擇「'+fd.label.replace(/（.*/,'')+'」');return}continue}
+      let v=m.querySelector('#f_'+fd.k).value;if(fd.type==='number')v=v===''?'':Number(v);else v=v.trim?v.trim():v;if(fd.req&&(v===''||v==null)){toast('請填寫「'+fd.label+'」');return}out[fd.k]=v}
       if(onSave(out)!==false){save();closeModal();render()}};
     const first=m.querySelector('input,select,textarea');if(first&&innerWidth>820)first.focus()});
 }
@@ -339,10 +341,14 @@ function moduleStat(k){const t=today(),m=ym();switch(k){
   case'org':return`本月報聘 ${orgRecs('hire',m).length} 人・新秀財補 ${orgRecs('rookie',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場`;
   case'fin':return seeFin()?`本月收支 ${S.fin.entries.filter(e=>e.date.startsWith(m)).length} 筆`:'財務資料僅限各組負責人與主管';
   case'info':{const s=typeof mobSum==='function'?mobSum(m):null;const eo=typeof maPending==='function'?maPending().length:0;return`本月貼文 ${S.info.posts.filter(p=>p.date.startsWith(m)).length} 則・已發 ${S.info.posts.filter(p=>p.date.startsWith(m)&&p.status==='已發文').length}${s&&s.p!=null?`・行動投保 ${s.p}%`:''}${eo?`・查核表待確認`:''}`}}return''}
+/* 一件任務派給好幾組：每一組各有一筆，分開回報、分開核可。回傳新任務的 id */
+function taskAdd(gs,o){return gs.map(group=>{const id=uid();S.tasks.push({status:'待辦',pri:'一般',owner:'',...o,id,group,created:today(),updated:Date.now()});return id})}
+function taskOwnerOK(gs,owner){if(gs.length>1&&owner){toast('派給好幾組時，負責人請留空，由各組自己安排',4000);return false}return true}
+const groupNames=gs=>gs.map(g=>GROUPS[g].name).join('、');
 function editTask(id){const x=id?S.tasks.find(a=>a.id===id):{};form(id?'編輯任務':'交辦任務',[
-  {k:'title',label:'任務內容',req:1},{k:'group',label:'交辦組別',type:'select',opts:GK.map(k=>[k,GROUPS[k].name+'（'+pName(k)+'）']),half:1},{k:'owner',label:'負責人',half:1},
+  {k:'title',label:'任務內容',req:1},...(id?[{k:'group',label:'交辦組別',type:'select',opts:GK.map(k=>[k,GROUPS[k].name+'（'+pName(k)+'）']),half:1},{k:'owner',label:'負責人',half:1}]:[{k:'groups',label:'交辦組別（可以選好幾組）',type:'multi',opts:GK.map(k=>[k,GROUPS[k].name+'（'+pName(k)+'）']),req:1},{k:'owner',label:'負責人（只派一組時可填）'}]),
   {k:'due',label:'期限',type:'date',half:1},{k:'pri',label:'優先',type:'select',opts:['一般','急'],half:1},{k:'status',label:'狀態',type:'select',opts:['待辦','進行中','待核','完成','退回']},{k:'note',label:'說明',type:'textarea'}],x,o=>{
-  if(id)Object.assign(x,o,{updated:Date.now()});else S.tasks.push({id:uid(),...o,created:today(),updated:Date.now()});log((id?'修改':'交辦')+'任務：'+o.title)},id?`<button class="btn danger-t" onclick="closeModal();delItem(S.tasks,'${id}')">刪除</button>`:'')}
+  if(id)Object.assign(x,o,{updated:Date.now()});else{const{groups,...r}=o;if(!taskOwnerOK(groups,r.owner))return false;taskAdd(groups,r);toast('已交辦給'+groupNames(groups))}log((id?'修改':'交辦')+'任務：'+o.title)},id?`<button class="btn danger-t" onclick="closeModal();delItem(S.tasks,'${id}')">刪除</button>`:'')}
 function taskSet(id,s){const x=S.tasks.find(a=>a.id===id);x.status=s;x.updated=Date.now();log('任務「'+x.title+'」→ '+s);save();render()}
 function taskReport(id){const x=S.tasks.find(a=>a.id===id);form('回報完成：'+x.title,[{k:'reply',label:'回報說明（選填）',type:'textarea'}],x,o=>{x.reply=o.reply;x.status='待核';x.updated=Date.now();log('回報任務「'+x.title+'」')})}
 function editAnn(id){const a=id?S.announcements.find(x=>x.id===id):{date:today()};form(id?'編輯公告':'發布公告',[{k:'text',label:'公告內容',type:'textarea',req:1},{k:'date',label:'日期',type:'date',half:1},{k:'pin',label:'置頂',type:'select',opts:[['','否'],['1','是']],half:1}],{...a,pin:a.pin?'1':''},o=>{o.pin=!!o.pin;if(id)Object.assign(a,o);else S.announcements.push({id:uid(),...o});log('公告：'+o.text.slice(0,20))})}
