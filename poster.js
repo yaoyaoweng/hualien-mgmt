@@ -33,19 +33,39 @@ const PT_AW=[
   ['star','天勤之星','','','單位 姓名 壽險件數 FYC',0],
   ['future','未來之星','受理業績','FYC','單位 姓名 FYC',0]];
 const ptK=m=>'mtg-'+m;
+const PT_ICON={caseK:'👑',mobL:'📱',mobP:'📱',star:'⭐',future:'🚀'};
 function ptOf(m){return S.biz.months[ptK(m)]||null}
 function ptMeet(m){const c=(S.edu.courses||[]).filter(c=>(c.date||'').startsWith(m)&&/例會/.test((c.topic||'')+(c.cat||''))).sort((a,b)=>a.date.localeCompare(b.date))[0];return c?{date:c.date,time:c.time||''}:null}
 const ptNum=s=>String(s||'').replace(/[^\d.]/g,'');
 const ptFmt=v=>{const n=ptNum(v);if(!n)return'';const[a,b]=n.split('.');return(+a).toLocaleString('en-US')+(b?'.'+b:'')};
-function ptParse(txt){return String(txt||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const tk=l.split(/[\s　,，、]+/).filter(Boolean);const nums=[],words=[];
+function ptParse(txt){return String(txt||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const tk=l.split(/[\s　，、]+/).filter(Boolean);const nums=[],words=[];
   for(const t of tk)(/^(FYC)?[\d,.]+(件)?$/i.test(t)?nums:words).push(t.replace(/^FYC/i,'').replace(/件$/,''));
   return{u:words.length>1?words[0]:'',n:words.length>1?words.slice(1).join(''):(words[0]||''),c:nums.length>1?ptNum(nums[0]):'',v:ptNum(nums[nums.length-1]||'')}})}
 function ptUnparse(a){return(a||[]).map(x=>[x.u,x.n,x.c,x.v].filter(Boolean).join(' ')).join('\n')}
-/* 從前一個月的榮耀榜帶入三強、三傑、件數王 */
-function ptFromHonor(m){const b=S.biz.months[shiftM(m,-1)]||{};const kg=b.kings||{};const o={};
+/* ---------- 榮耀榜（業績月份）：獎項和例會海報相同 ---------- */
+function honorAw(hm){const b=S.biz.months[hm]||{};if(b.aw)return b.aw;const kg=b.kings||{};const o={};PT_AW.forEach(([k])=>o[k]=[]);
   o.strong=(b.strong||[]).filter(x=>x.dept||x.leader).map(x=>({u:x.dept||'',n:x.leader||'',v:ptNum(x.score)}));
   o.elite=(b.elite||[]).filter(x=>x.name).map(x=>({u:x.unit||'',n:x.name,v:ptNum(x.score)}));
   if(kg.case&&kg.case.name)o.caseK=[{u:'',n:kg.case.name,v:ptNum(kg.case.val)}];return o}
+/* 存回榮耀榜，並維持舊欄位（首頁、虛擬辦公室、週報會用到） */
+function honorPut(hm,aw){const b=S.biz.months[hm]=S.biz.months[hm]||{st:'草稿'};b.aw=aw;
+  b.strong=(aw.strong||[]).map(x=>({dept:x.u,leader:x.n,score:x.v?ptFmt(x.v):''}));b.elite=(aw.elite||[]).map(x=>({name:x.n,unit:x.u,score:x.v?ptFmt(x.v):''}));
+  const c=(aw.caseK||[])[0];b.kings=Object.assign({},b.kings||{},{case:c?{name:c.n,val:c.v?c.v+'件':''}:{}});return b}
+function editHonor(hm){const a=honorAw(hm);
+  modal(`<h2>${+hm.slice(5)} 月榮耀榜</h2><p class="mute" style="margin-top:0">獎項和例會海報一樣。一行一人，用空白隔開：「單位 姓名 數字」，可以從 Excel 直接貼上。填好後，${+shiftM(hm,1).slice(5)} 月例會的海報和頒獎簡報可以一鍵帶入。</p>
+  ${PT_AW.map(([k,cat,,,ph])=>`<label class="f"><span>${cat}</span><textarea id="hn_${k}" rows="${k==='strong'||k==='elite'?3:2}" placeholder="${esc(ph)}">${esc(ptUnparse(a[k]))}</textarea></label>`).join('')}
+  <div class="acts"><button class="btn" onclick="closeModal()">取消</button><button class="btn p" id="hnok">儲存</button></div>`,mm=>{mm.querySelector('#hnok').onclick=()=>{const aw={};for(const[k]of PT_AW)aw[k]=ptParse(mm.querySelector('#hn_'+k).value);
+    const b=honorPut(hm,aw);if(!b.st)b.st='草稿';log('更新 '+hm+' 榮耀榜');save();closeModal();render()}})}
+function honorView(hm,ed){const a=honorAw(hm);const medal=n=>`<span class="medal m${n}">${n}</span>`;
+  const top=(k,t,unitLab)=>`<div class="card gold-b"><h3><span class="ttl">${t}</span></h3>${[0,1,2].map(i=>{const x=(a[k]||[])[i]||{};return`<div class="rank"><span>${medal(i+1)}</span><b>${esc(x.n||'—')}</b><span class="mute">${esc(x.u||'')}</span><b>${x.v?'FYC '+ptFmt(x.v):''}</b></div>`}).join('')}</div>`;
+  const box=([k,cat])=>{const L=(a[k]||[]).filter(x=>x.n);return`<div class="card"><h3><span class="ttl">${PT_ICON[k]||''} ${cat}</span></h3>${L.length?L.map(x=>`<div class="rank"><b>${esc(x.n)}</b><span class="mute">${esc(x.u||'')}</span><b>${k==='star'?[x.c&&x.c+' 件',x.v&&'FYC '+ptFmt(x.v)].filter(Boolean).join('・'):k==='future'?(x.v?'FYC '+ptFmt(x.v):''):(x.v?x.v+' 件':'')}</b></div>`).join(''):'<div class="empty-s">—</div>'}</div>`};
+  return`<div class="grid g2">${top('strong','事業部三強')}${top('elite','業務員三傑')}</div><div class="grid g2" style="margin-top:14px">${PT_AW.slice(2).map(box).join('')}</div>`}
+function honorText(hm){const a=honorAw(hm);const md=['🥇','🥈','🥉'];const L=[`🏆 公勝花蓮 ${+hm.slice(5)}月榮耀榜 🏆`];
+  for(const[k,cat]of PT_AW){const xs=(a[k]||[]).filter(x=>x.n);if(!xs.length)continue;L.push('',`【${cat}】`);
+    xs.forEach((x,i)=>L.push(`${(k==='strong'||k==='elite')?md[i]||'・':'👑'} ${x.n}${x.u?'（'+x.u+'）':''} ${k==='star'?[x.c&&x.c+'件',x.v&&'FYC '+ptFmt(x.v)].filter(Boolean).join(' '):(k==='strong'||k==='elite'||k==='future')?(x.v?'FYC '+ptFmt(x.v):''):(x.v?x.v+'件':'')}`.trim()))}
+  L.push('','恭喜以上夥伴！');return L.join('\n')}
+/* 從前一個月的榮耀榜帶入全部獎項 */
+function ptFromHonor(m){const a=honorAw(shiftM(m,-1));const o={};for(const[k]of PT_AW)if((a[k]||[]).some(x=>x.n))o[k]=a[k];return o}
 function ptDefault(m){const mt=ptMeet(m)||{};const aw={};PT_AW.forEach(([k])=>aw[k]=[]);Object.assign(aw,ptFromHonor(m));
   return{st:'草稿',date:mt.date||'',time:mt.time||'09:00-10:00',title:'',tag:'',theme:+m.slice(5),aw,extra:'',status:'草稿'}}
 function ptTitle(m,p){return p.title||`${m.slice(0,4)} ${m.slice(5)}月例會`}
@@ -132,7 +152,7 @@ function ptEdit(m){const p=JSON.parse(JSON.stringify(ptOf(m)||ptDefault(m)));con
   <label class="f"><span>標語（空白就用節日預設）</span><input id="pt_tg" value="${esc(p.tag)}" placeholder="${esc(th.tag)}"></label></details>
   <div class="acts"><button class="btn" id="ptHon">從 ${+shiftM(m,-1).slice(5)} 月榮耀榜帶入</button><span style="flex:1"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn" id="ptSave">儲存草稿</button>${ROLE==='boss'?'<button class="btn p" id="ptOk">儲存並核准</button>':'<button class="btn p" id="ptSend">儲存並送 Athena 審</button>'}</div>`,mm=>{
     const q=s=>mm.querySelector(s);
-    q('#ptHon').onclick=()=>{const h=ptFromHonor(m);if(!Object.keys(h).length){toast('上個月的榮耀榜還沒填');return}for(const k in h)if(h[k].length)q('#pt_'+k).value=ptUnparse(h[k]);toast('已帶入三強、三傑、件數王')};
+    q('#ptHon').onclick=()=>{const h=ptFromHonor(m);if(!Object.keys(h).length){toast('上個月的榮耀榜還沒填');return}for(const k in h)if(h[k].length)q('#pt_'+k).value=ptUnparse(h[k]);toast('已從榮耀榜帶入')};
     const put=st=>{p.date=q('#pt_d').value;p.time=q('#pt_tm').value.trim();p.title=q('#pt_ti').value.trim();p.theme=+q('#pt_th').value;p.tag=q('#pt_tg').value.trim();p.extra=q('#pt_ex').value.trim();
       for(const[k]of PT_AW)p.aw[k]=ptParse(q('#pt_'+k).value);const was=(ptOf(m)||{}).status;p.status=(was==='已確認'||was==='待主管審')?'草稿':(was||'草稿');p.st='草稿';S.biz.months[ptK(m)]=p;log('編輯 '+m+' 例會得獎名單');closeModal()};
     q('#ptSave').onclick=()=>{put();save();render()};
@@ -169,7 +189,6 @@ function ptCard(){const d=ptTodo();if(!d)return'';const m=d.m;
 function ptBell(){const d=ptTodo();if(!d||d.k==='make')return false;ptGo(d.m);return true}
 
 /* ---------- 頒獎簡報（16:9，一人一頁，不放照片） ---------- */
-const PT_ICON={caseK:'👑',mobL:'📱',mobP:'📱',star:'⭐',future:'🚀'};
 function ptSlides(m,p){const a=p.aw||{};const S2=[{t:'cover'}];const rk=['第一名','第二名','第三名'];
   for(const [k,cat,lab,unit] of PT_AW)(a[k]||[]).filter(x=>x.n).forEach((x,i)=>{
     const mt=k==='star'?[x.c&&['壽險件數',x.c+' 件'],x.v&&['受理業績','FYC '+ptFmt(x.v)]].filter(Boolean):x.v?[[lab,unit==='FYC'?'FYC '+ptFmt(x.v):x.v+' 件']]:[];
