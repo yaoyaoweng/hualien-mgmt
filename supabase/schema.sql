@@ -377,6 +377,8 @@ revoke all on public.records, public.profiles, public.user_settings, public.audi
 grant select, insert, update, delete on public.records, public.user_settings to authenticated;
 grant select, update on public.profiles, public.group_state to authenticated;
 grant select on public.audit_log, public.kind_acl to authenticated;
+-- 邀請成員的後台小程式（Edge Function）要讀寫成員資料表；新的 Supabase 專案不會自動給這個權限
+grant select, update on public.profiles to service_role;
 -- 權限規則表：登入的人只能看，不能改（只有在 SQL Editor 裡才能改）
 alter table public.kind_acl enable row level security;
 revoke insert, update, delete, truncate on public.kind_acl from anon, authenticated;
