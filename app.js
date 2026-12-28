@@ -142,6 +142,17 @@ function claimView(){return`<div class="auth"><div class="auth-card"><h2>系統�
 async function doClaim(){try{const ok=await Cloud.claimAdmin();if(!ok){toast('系統已經有管理員了');}await boot()}catch(e){toast(e.message)}}
 function inactiveView(){return`<div class="auth"><div class="auth-card"><h2>帳號尚未啟用</h2><p>你的帳號目前停用中，請聯絡最高管理員。</p><button class="btn wide" onclick="Cloud.signOut()">登出</button></div></div>`}
 
+/* 首頁待辦：直接打勾或改狀態。主管打勾＝完成；組負責人打勾＝回報，等主管核可（和「任務交辦」頁規則相同）。
+   剛完成的先留在清單上劃掉，再點一次可復原；重新整理後才收起來 */
+const TDONE={};
+function dashTasks(mine){const t=today(),L=mine.slice().sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')).slice(0,4);
+  const done=S.tasks.filter(x=>TDONE[x.id]&&x.status==='完成'&&(!GROUPS[ROLE]||x.group===ROLE));
+  return[...L,...done].map(x=>{const dn=x.status==='完成',od=!dn&&x.due&&x.due<t,b=ROLE==='boss',ed=b||can(x.group)&&x.status!=='待核';
+    const op=b?['待辦','進行中','待核','完成','退回']:['待辦','進行中',...(x.status==='退回'?['退回']:[]),['待核','回報完成']];
+    return`<div class="row td-r${dn?' dn':''}"><button class="td-c" role="checkbox" aria-checked="${dn}" aria-label="${esc((b?'完成：':'回報完成：')+x.title)}"${ed?` onclick="dashTask('${x.id}','${dn?'undo':b?'完成':'待核'}')"`:' disabled'}><span class="cbx">${dn?'✓':''}</span></button><span class="grow">${esc(x.title)}<small class="${od?'od':'mute'}">${[b?GUI[x.group]?.short:'',x.due?(od?'逾期 ':'期限 ')+fmtShort(x.due):''].filter(Boolean).join('・')}</small></span>${ed?`<select class="td-s" aria-label="${esc('狀態：'+x.title)}" onchange="dashTask('${x.id}',this.value)">${op.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return`<option value="${v}"${v===x.status?' selected':''}>${l}</option>`}).join('')}</select>`:`<span class="tag pu">${esc(x.status)}</span>`}</div>`}).join('')}
+function dashTask(id,s){const x=S.tasks.find(a=>a.id===id);if(!x)return;const b=ROLE==='boss';if(!b&&(!can(x.group)||x.status==='待核'))return;
+  if(s==='undo')s=TDONE[id]||'待辦';if(!b&&s==='待核'){render();taskReport(id);return}
+  if(s==='完成')TDONE[id]=x.status;else delete TDONE[id];taskSet(id,s);if(s==='完成')toast('已完成，再點一次勾選框可以復原',3000)}
 /* ========== 首頁（營運中心） ========== */
 function vDash(){
   const m=ym(),t=today(),d=new Date();const lead=ROLE==='boss'||!!GROUPS[ROLE];
@@ -177,7 +188,7 @@ function vDash(){
   // 今日行程
   o+=`<div class="c b4"><div class="ch">今日行程<span class="sp"></span><span class="mute">${todayItems.length} 項</span></div>${todayItems.length?todayItems.slice(0,5).map(i=>`<div class="row"><b class="tm">${esc(i.time||'全天')}</b><span class="bar-v" style="background:${i.color}"></span><span class="grow">${esc(i.title)}</span></div>`).join(''):'<div class="empty-s">今天沒有排定的行程</div>'}</div>`;
   // 待辦
-  o+=`<div class="c b4"><div class="ch">待辦事項<span class="sp"></span>${lead?`<a class="link" onclick="TAB.boss='tasks';go('boss')">全部</a>`:''}</div>${!lead?'<div class="empty-s">任務由各組負責人管理</div>':mine.length?mine.slice().sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')).slice(0,4).map(x=>{const od=x.due&&x.due<t;return`<div class="row"><span class="cbx"></span><span class="grow">${esc(x.title)}</span>${od?'<span class="tag bad">逾期</span>':x.status==='待核'?'<span class="tag pu">待核</span>':`<span class="mute">${x.due?fmtShort(x.due):''}</span>`}</div>`}).join(''):'<div class="empty-s">沒有待辦任務</div>'}</div>`;
+  o+=`<div class="c b4"><div class="ch">待辦事項<span class="sp"></span>${lead?`<a class="link" onclick="TAB.boss='tasks';go('boss')">全部</a>`:''}</div>${!lead?'<div class="empty-s">任務由各組負責人管理</div>':dashTasks(mine)||'<div class="empty-s">沒有待辦任務</div>'}</div>`;
   // 公告
   o+=`<div class="c b4"><div class="ch">最新公告</div>${pins.length?`<div class="pin"><div class="pin-k">${pins[0].pin?'置頂・':''}${fmtShort(pins[0].date)}</div><div>${esc(pins[0].text)}</div></div>${pins.slice(1,3).map(a=>`<div class="row"><span class="grow">${esc(a.text)}</span><span class="mute">${fmtShort(a.date)}</span></div>`).join('')}`:'<div class="empty-s">目前沒有公告</div>'}</div>`;
   // 本週重點
