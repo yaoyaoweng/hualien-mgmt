@@ -64,6 +64,11 @@ function honorText(hm){const a=honorAw(hm);const md=['🥇','🥈','🥉'];const
   for(const[k,cat]of PT_AW){const xs=(a[k]||[]).filter(x=>x.n);if(!xs.length)continue;L.push('',`【${cat}】`);
     xs.forEach((x,i)=>L.push(`${(k==='strong'||k==='elite')?md[i]||'・':'👑'} ${x.n}${x.u?'（'+x.u+'）':''} ${k==='star'?[x.c&&x.c+'件',x.v&&'FYC '+ptFmt(x.v)].filter(Boolean).join(' '):(k==='strong'||k==='elite'||k==='future')?(x.v?'FYC '+ptFmt(x.v):''):(x.v?x.v+'件':'')}`.trim()))}
   L.push('','恭喜以上夥伴！');return L.join('\n')}
+/* 首頁榮耀榜小卡：七個獎項 */
+function honorHome(hm){const a=honorAw(hm);const short={strong:'三強',elite:'三傑',caseK:'件數王',mobL:'投保王・壽',mobP:'投保王・產',star:'天勤之星',future:'未來之星'};
+  const all=PT_AW.map(([k])=>[k,(a[k]||[]).filter(x=>x.n).map(x=>x.n)]).filter(([,n])=>n.length);
+  if(!all.length)return'<div class="empty-s">尚未公布</div>';const rows=all.filter(([k])=>k==='strong'||k==='elite');const more=all.length-rows.length;
+  return rows.map(([k,n])=>`<div class="hr hr2"><span class="hfl">${{strong:'🏆',elite:'🏅'}[k]||PT_ICON[k]||''}${short[k]}</span><span class="grow">${esc(n.join('・'))}</span></div>`).join('')+(more?`<div class="hr2"><span class="hfl">另有 ${more} 個獎項，點這裡看全部</span></div>`:'')}
 /* 從前一個月的榮耀榜帶入全部獎項 */
 function ptFromHonor(m){const a=honorAw(shiftM(m,-1));const o={};for(const[k]of PT_AW)if((a[k]||[]).some(x=>x.n))o[k]=a[k];return o}
 function ptDefault(m){const mt=ptMeet(m)||{};const aw={};PT_AW.forEach(([k])=>aw[k]=[]);Object.assign(aw,ptFromHonor(m));
