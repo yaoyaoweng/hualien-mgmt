@@ -13,4 +13,7 @@ create policy kind_acl_select on public.kind_acl for select to authenticated usi
 update public.kind_acl set read_mode = 'leaders', read_groups = '{}'
  where kind in ('task','biz.eip','org.recruit','fin.entry','fin.cfg','reg','claim');
 
+-- 3. 邀請成員的後台小程式（Edge Function）要讀寫成員資料表；新的 Supabase 專案不會自動給這個權限
+grant select, update on public.profiles to service_role;
+
 commit;
