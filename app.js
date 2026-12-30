@@ -177,6 +177,7 @@ function vDash(){
   if(typeof acCard==='function')o+=acCard();
   if(typeof wkNote==='function')o+=wkNote();
   if(typeof propNote==='function')o+=propNote();
+  if(typeof decNote==='function')o+=decNote();
   if(typeof bdayNote==='function')o+=bdayNote();
   if(typeof maNote==='function')o+=maNote();
   if(typeof fbNote==='function')o+=fbNote();
@@ -284,7 +285,7 @@ function personaHead(g){const p=persona(g);const ts=S.tasks.filter(x=>x.group===
 /* ========== 任務與管理（Athena 主控） ========== */
 function vBoss(){
   const isB=ROLE==='boss';
-  const list=[['tasks','任務交辦'],['progress','各組進度'],...(isB?[['week','每週摘要'],['prop','幕僚提案'],...ATH_TOOLS.map(t=>[t[0],t[1]]),['ann','公告'],['team',CLOUD?'帳號與權限':'團隊與權限'],['log',CLOUD?'修改紀錄':'操作紀錄']]:[])];
+  const list=[['tasks','任務交辦'],['progress','各組進度'],...(isB?[['week','每週摘要'],['year','年度總覽'],['prop','幕僚提案'],['dec','決策紀錄'],...ATH_TOOLS.map(t=>[t[0],t[1]]),['ann','公告'],['team',CLOUD?'帳號與權限':'團隊與權限'],['log',CLOUD?'修改紀錄':'操作紀錄']]:[])];
   const tab=list.some(x=>x[0]===TAB.boss)?TAB.boss:'tasks';
   let h=personaHeadAthena()+tabs('boss',list,'tasks');
   const t=today();
@@ -308,6 +309,8 @@ function vBoss(){
   }
   if(tab==='week')h+=wkView();
   if(tab==='prop')h+=propView();
+  if(tab==='year')h+=yrView();
+  if(tab==='dec')h+=decView();
   if(tab==='ann'){
     h+=`<div class="bar"><button class="btn gold" onclick="editAnn()">${I('plus',15)}發布公告</button><span class="mute">公告會顯示在每位成員的首頁${CLOUD?'':'（本機模式需匯入團隊設定包）'}</span></div>`;
     h+=table(['日期','內容','置頂','操作'],S.announcements.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(a=>[fmtD(a.date),esc(a.text),a.pin?'<span class="tag gold">置頂</span>':'',`<button class="btn sm" onclick="editAnn('${a.id}')">編輯</button> <button class="btn sm danger-t" onclick="delItem(S.announcements,'${a.id}')">刪除</button>`]),'還沒有公告');

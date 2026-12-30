@@ -193,6 +193,11 @@ tbody tr:hover{background:color-mix(in srgb,var(--soft) 60%,transparent)}tr:last
 .say-i{display:flex;gap:8px;padding-top:12px;border-top:1px solid var(--line)}.say-i input{flex:1;min-width:0;min-height:44px;font-size:16px}#sayMic.on{background:var(--wine);border-color:var(--wine);color:#fff}
 @media (max-width:820px){.bento>.welcome{order:-2}.bento>.say-bar{order:-1}}
 @media (max-width:480px){.say-d{padding:12px}.say-d label{margin-bottom:8px}.say-go span{display:none}}
+.yr-k{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}.yr-c .l{display:flex;align-items:center;gap:6px;min-height:24px}.yr-c .l .sp{flex:1}.yr-c .l{white-space:nowrap}.yr-c .gdot{margin-right:0}.yr-b{position:relative;height:6px;border-radius:3px;background:var(--line);margin:10px 0 6px}.yr-b i{display:block;height:100%;border-radius:3px;background:#4F8074}.yr-b u{position:absolute;top:-4px;width:2px;height:14px;background:var(--ink);transform:translateX(-1px)}.yr-n{display:flex;align-items:center;gap:8px;margin:8px 0 0}.yr-tick{width:2px;height:14px;background:var(--ink)}
+.yr-tw{overflow:auto}.yr-t{border-collapse:separate;border-spacing:2px;min-width:720px;font-variant-numeric:tabular-nums}.yr-t th,.yr-t td{border:0;padding:8px 4px;text-align:center;font-size:13px}.yr-t th:first-child{text-align:left;white-space:nowrap;position:sticky;left:0;background:var(--card);padding-right:10px}.yr-t th small{font-weight:400;color:var(--ink2);margin-left:4px}.yr-t td{border-radius:4px;background:color-mix(in srgb,#4F8074 var(--p,0%),var(--card))}.yr-t td.yr-0{color:var(--ink2);background:var(--soft)}.yr-t td.yr-f{background:none}.yr-t td.yr-s{font-weight:600}
+.yr-g{display:flex;align-items:center;gap:12px;padding:8px 0;font-size:14px}.yr-g>span:first-child{width:84px;flex:none}.yr-g b{width:76px;text-align:right;font-weight:600;font-size:13px}.yr-l{columns:2;column-gap:32px}.yr-l>div{break-inside:avoid;margin-bottom:14px}.yr-l a{display:flex;gap:10px;align-items:baseline;padding:6px 0;color:var(--ink);text-decoration:none;border-top:1px solid var(--line2)}.yr-l a:hover .grow{text-decoration:underline}
+.dec-g{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}.dec{display:flex;flex-direction:column;gap:8px}.dec.due{border-color:#C9A67E}.dec p{margin:0;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}.dec p .mute{margin-right:8px}.dec-m{display:flex;align-items:center;gap:8px}.dec-t{font-size:16px;font-weight:600;overflow-wrap:anywhere}.dec-f{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:auto}
+@media (max-width:1180px){.yr-k{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:820px){.yr-l{columns:1}.yr-c{padding:12px}.dec-h{flex-wrap:wrap}.dec-h .grow{flex:1 0 60%}}
 .modal h2{margin:0 0 16px;font-size:17px;font-weight:600}
 .modal .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;position:sticky;bottom:-22px;background:var(--card);padding:12px 0;border-top:1px solid var(--line)}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#34332F;color:#F6F2EB;padding:10px 16px;border-radius:10px;z-index:99;font-size:14px;box-shadow:0 6px 20px rgba(52,51,47,.2);max-width:90vw;text-align:center}
@@ -263,6 +268,8 @@ tbody tr:hover{background:color-mix(in srgb,var(--soft) 60%,transparent)}tr:last
 <script src="finrep.js"></script>
 <script src="weekly.js"></script>
 <script src="propose.js"></script>
+<script src="decide.js"></script>
+<script src="yearly.js"></script>
 <script src="info2.js"></script>
 <script src="fbauto.js"></script>
 <script src="alex.js"></script>
