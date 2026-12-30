@@ -232,7 +232,7 @@ function vDash(){
   o+=`<div class="c b4"><div class="ch">近期活動與報名</div>${evs.length?`<div class="evh" style="--gc:${SLOT[evs[0].g]?.color||'#697F5A'};--gl:${SLOT[evs[0].g]?.light||'#D5DFCE'}" onclick="TAB.ev='${evs[0].id}';go('event')"><div class="mute">${GROUPS[evs[0].g]?.name||''}・${fmtD(evs[0].date)}</div><div class="evt">${esc(evs[0].title)}</div>${lead&&evs[0].cap?`<div class="pr-l"><div class="pr-b"><i style="width:${Math.min(100,Math.round(evs[0].regs.length/evs[0].cap*100))}%;background:var(--gc)"></i></div><span>${evs[0].regs.length} / ${evs[0].cap}</span></div>`:lead?`<div class="mute">已報名 ${evs[0].regs.length} 人</div>`:''}</div>${evs.slice(1,3).map(e=>`<div class="row" onclick="TAB.ev='${e.id}';go('event')" style="cursor:pointer"><span class="grow">${esc(e.title)}</span><span class="mute">${fmtShort(e.date)}</span></div>`).join('')}`:'<div class="empty-s">目前沒有即將舉辦的活動</div>'}</div>`;
   // 榮耀榜
   const hb=S.biz.months[m]||S.biz.months[shiftM(m,-1)];const hm=S.biz.months[m]?m:shiftM(m,-1);
-  o+=`<div class="hof b3" onclick="TAB.biz='honor';go('biz')"><div class="en-k" style="color:#793E49">HALL OF FAME</div><div class="hof-t">${+hm.slice(5)} 月榮耀榜</div>${typeof honorHome==='function'?honorHome(hm):''}<div class="hof-f">MDRT／COT／TOT 目標：尚未設定</div></div>`;
+  o+=`<div class="hof b3" onclick="TAB.biz='honor';go('biz')"><div class="en-k" style="color:#793E49">HALL OF FAME</div><div class="hof-t">${+hm.slice(5)} 月榮耀榜</div>${typeof honorHome==='function'?honorHome(hm):''}<div class="hof-f" onclick="event.stopPropagation();TAB.biz='mdrt';go('biz')">${mdHome()}</div></div>`;
   if(ROLE==='member'){const myRegs=S.event.events.flatMap(e=>e.regs.filter(r=>r._by===ME.id).map(r=>({e,r})));o+=`<div class="c b12"><div class="ch">我的報名</div>${myRegs.length?myRegs.map(({e,r})=>`<div class="row"><span class="mute" style="width:84px">${fmtD(e.date)}</span><span class="grow">${esc(e.title)}</span>${e.fee?`<span class="tag ${r.paid?'ok':'w'}">${r.paid?'已繳':'未繳'}</span>`:''}</div>`).join(''):'<div class="empty-s">目前沒有報名</div>'}</div>`}
   return o+`</div>`}
 function fmtShort(s){return s?(+s.slice(5,7))+'/'+(+s.slice(8,10)):''}
@@ -266,7 +266,7 @@ function vCal(){const m=TAB.calM||ym();const t=today();const dim=new Date(+m.sli
   return h}
 function groupCard(k,span){const t=today(),m=ym();const p=persona(k);const lead=ROLE==='boss'||!!GROUPS[ROLE];
   const ts=S.tasks.filter(x=>x.group===k&&x.status!=='完成');const od=ts.filter(x=>x.due&&x.due<t).length;
-  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'三強三傑、例會得獎海報、獎狀、抽獎',info:'FB 粉專發文、行動投保率、社群媒體查核表',fin:'公基金、營運基金、教育訓練費用三本帳、活動記帳、同仁生日'}[k];
+  const desc={edu:'月課表、主持記錄抽籤、值星、授課時數認證',org:'活動企劃、請款單、報名收費、增員追蹤',biz:'榮耀榜、業績排名、MDRT、例會海報、抽獎',info:'FB 粉專發文、行動投保率、社群媒體查核表',fin:'公基金、營運基金、教育訓練費用三本帳、活動記帳、同仁生日'}[k];
   let foot='';
   if(k==='edu'){const nx=S.edu.courses.filter(c=>c.date>=t&&c.status!=='已取消').sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];foot=nx?`下一堂 ${fmtShort(nx.date)} ${nx.topic}`:'尚未排下一堂課'}
   if(k==='org'){const pl=S.event.events.filter(e=>['org','biz'].includes(e.g)&&['規劃中','待主管核准'].includes(e.st)).length;foot=`本月報聘 ${orgRecs('hire',m).length} 人・活動 ${ORG_SESS.reduce((n,t)=>n+orgRecs(t,m).length,0)} 場${pl?`・企劃待處理 ${pl}`:''}`}
@@ -344,7 +344,7 @@ function roleChange(id,role){if(role!=='leader'){setAcct(id,{role,group_key:null
   const c=document.querySelector('[data-x=cancel]');if(c)c.onclick=()=>{closeModal();PROFILES=null;render()}}
 async function setAcct(id,patch){closeModal();try{await Cloud.updateProfile(id,patch);PROFILES=null;toast('已更新');render()}catch(e){toast(e.message);PROFILES=null;render()}}
 async function toggleLock(g){try{await Cloud.setLock(g,!S.team.locked[g]);render()}catch(e){toast(e.message)}}
-async function loadAudit(){const box=$('#auditBox');if(!box)return;try{const rows=await Cloud.audit(300);const lab=k=>({ann:'公告',task:'任務',person:'名冊',person_pii:'名冊聯絡資料','fin.entry':'財務收支','biz.honor':'榮耀榜',event:'活動',reg:'報名',claim:'請款','edu.course':'課程','org.recruit':'增員','info.post':'發文'}[k]||k||'帳號');
+async function loadAudit(){const box=$('#auditBox');if(!box)return;try{const rows=await Cloud.audit(300);const lab=k=>({ann:'公告',task:'任務',person:'名冊',person_pii:'名冊聯絡資料','fin.entry':'財務收支','biz.honor':'榮耀榜','biz.eip':'業績與 MDRT',event:'活動',reg:'報名',claim:'請款','edu.course':'課程','org.recruit':'增員','info.post':'發文'}[k]||k||'帳號');
   box.innerHTML=table(['時間','成員','動作','資料','內容'],rows.map(r=>[new Date(r.at).toLocaleString('zh-TW',{hour12:false}),esc(r.actor_email||''),{insert:'新增',update:'修改',delete:'刪除'}[r.action]||r.action,esc(lab(r.kind)),`<span class="mute">${esc(JSON.stringify(r.new_data||r.old_data||{}).slice(0,80))}</span>`]),'沒有紀錄')}catch(e){box.innerHTML=`<div class="note warn">${esc(e.message)}</div>`}}
 function moduleStat(k){const t=today(),m=ym();switch(k){
   case'edu':return`本月課程 ${S.edu.courses.filter(c=>c.date.startsWith(m)).length} 堂・抽籤 ${S.edu.draw.rows.length} 格`;
@@ -481,13 +481,15 @@ function printDraw(){printHTML('主持記錄表',`<h1>花蓮業務中心 ${S.edu
 /* ========== 業務推動組 ========== */
 function vBiz(){
   const ed=can('biz');const lead=ROLE==='boss'||!!GROUPS[ROLE];
-  let h=personaHead('biz')+lockNote('biz')+tabs('biz',[['honor','三強三傑榮耀榜'],['poster','例會海報與頒獎'],['events','活動與文件'],['claims','請款單'],['lottery','抽獎']],'honor');const tab=TAB.biz||'honor';
+  let h=personaHead('biz')+lockNote('biz')+tabs('biz',[['honor','三強三傑榮耀榜'],...(lead?[['rank','業績排名']]:[]),['mdrt',lead?'MDRT 追蹤與榮譽':'MDRT 榮譽'],['poster','例會海報與頒獎'],['events','活動與文件'],['claims','請款單'],['lottery','抽獎']],'honor');const tab=TAB.biz||'honor';
   if(tab==='honor'){
     const m=TAB.bizM||ym();const b=S.biz.months[m]||{};const st=b.strong||[],el=b.elite||[],kg=b.kings||{};
     h+=`<div class="bar"><button class="btn sm" onclick="TAB.bizM=shiftM('${m}',-1);render()">${I('left',16)}</button><input type="month" value="${m}" onchange="TAB.bizM=this.value;render()"><button class="btn sm" onclick="TAB.bizM=shiftM('${m}',1);render()">${I('right',16)}</button>${b.st?`<span class="tag ${b.st==='已公布'?'ok':b.st==='已核對'?'gold':''}">${esc(b.st)}</span>`:''}${ed?`<button class="btn p" onclick="editHonor('${m}')">編輯</button><button class="btn" onclick="pasteHonor('${m}')">貼上業績表自動排名</button><select onchange="setHonorSt('${m}',this.value)"><option value="">狀態…</option>${['草稿','已核對','已公布'].map(s=>`<option${b.st===s?' selected':''}>${s}</option>`).join('')}</select>`:''}<span class="sp"></span>${lead?`<button class="btn gold" onclick="printAwards('${m}')">列印獎狀</button><button class="btn" onclick="copy(honorText('${m}'))">複製 LINE 賀報</button>`:''}</div>`;
     if(CLOUD&&ed)h+=`<p class="mute">狀態設為「已公布」後，一般成員才看得到這個月的榮耀榜。</p>`;
     h+=honorView(m,ed);
   }
+  if(tab==='rank'&&lead)h+=rkView();
+  if(tab==='mdrt')h+=mdView();
   if(tab==='poster')h+=ptView(TAB.ptM||ptCurM());
   if(tab==='events')h+=`<div class="note">活動的企劃書、結案報告、業務連繫單、請款單都在活動裡面：點進活動往下捲到「活動文件」。</div>`+eventList('biz');
   if(tab==='claims')h+=clmView(can('biz')||can('org'));
