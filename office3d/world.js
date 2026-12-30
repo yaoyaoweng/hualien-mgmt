@@ -255,11 +255,11 @@ export function buildWorld(scene,{lite=false}={}){
   /* 海面與天空 */
   const seaN=nm.clone();seaN.repeat.set(46,46);seaN.needsUpdate=true;const seaM=new T.MeshStandardMaterial({color:'#2f8fae',roughness:.22,normalMap:seaN,normalScale:new T.Vector2(.5,.5)});
   const sea=new T.Mesh(new T.CircleGeometry(420,64),seaM);sea.rotation.x=-Math.PI/2;sea.position.y=-7;scene.add(sea);
-  const skyM=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color()},mid:{value:new T.Color()},low:{value:new T.Color()},star:{value:0}},vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec3 d;uniform vec3 top,mid,low;uniform float star;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}void main(){float y=max(0.,d.y);vec3 c=mix(low,mid,smoothstep(0.,.16,y));c=mix(c,top,smoothstep(.12,.7,y));vec2 q=floor(d.xz/(d.y+.35)*90.);c+=star*step(.9965,h(q))*smoothstep(.05,.3,y)*h(q+3.);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'});
+  const skyM=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color()},mid:{value:new T.Color()},low:{value:new T.Color()},star:{value:0},cl:{value:0},t:{value:0}},vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec3 d;uniform vec3 top,mid,low;uniform float star,cl,t;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}void main(){float y=max(0.,d.y);vec3 c=mix(low,mid,smoothstep(0.,.16,y));c=mix(c,top,smoothstep(.12,.7,y));vec2 q=floor(d.xz/(d.y+.35)*90.);c+=star*step(.9965,h(q))*smoothstep(.05,.3,y)*h(q+3.);if(cl>0.){vec2 w=d.xz/(y+.14)*1.5+vec2(t*.012,0.);float f=n(w)*.5+n(w*2.1+7.)*.28+n(w*4.3+3.)*.15+n(w*8.7)*.07;float e=.72-cl*.55;float a=smoothstep(e,e+.24,f)*smoothstep(0.,.07,y);vec3 k=mix(mix(low,mid,.35),vec3(max(mid.g,low.g)),.4);c=mix(c,k*(1.16-f*.5*cl),a*.92);}gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'});
   const sky=new T.Mesh(new T.SphereGeometry(400,32,20),skyM);sky.frustumCulled=false;scene.add(sky);
   const cg=new T.BufferGeometry();cg.setAttribute('position',new T.Float32BufferAttribute(scene.userData.city.flat(),3));const cm=new T.PointsMaterial({size:.7,color:'#ffd08a',transparent:true,opacity:0,map:blobT,blending:T.AdditiveBlending,depthWrite:false});scene.add(new T.Points(cg,cm));
   NAV.base=NAV.g.slice();NAV.finish(-1.6,5.4); // base：還沒加節日擺飾的樣子，換節日時從這裡重算
   return{mats,screens,brew,sky:skyM,sea:seaM,halo:hm,city:cm,
-    tick(t){U.uT.value=t;nm.offset.set(t*.012,t*.018);seaN.offset.set(t*.006,t*.004)}};
+    tick(t){U.uT.value=t;nm.offset.set(t*.012,t*.018);seaN.offset.set(t*.006,t*.004);skyM.uniforms.t.value=t}};
 }

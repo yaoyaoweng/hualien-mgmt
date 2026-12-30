@@ -230,3 +230,26 @@
 @media (max-width:820px){#rxChip{right:12px;bottom:calc(78px + env(safe-area-inset-bottom))}.rx{min-height:min(620px,82vh)}}
 @media (max-height:500px) and (orientation:landscape){.rx-body{gap:9px}.rx-ring{width:150px}.rx-fig{height:110px}.rx-sea{height:90px}}
 @media (prefers-reduced-motion:reduce){.rx-fig *,.rx-sea i{animation:none!important}}
+
+/* ---------- 窗外天氣（weather.js） ---------- */
+.wx-tag{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.wx-tag[hidden]{display:none}.wx-ic{flex:none}.wx-cr{font-size:12px;margin:6px 0 0;text-align:center}.wx-cr a{color:inherit;text-decoration:underline}
+.wx{position:absolute;inset:0;overflow:hidden;pointer-events:none;-webkit-mask:var(--m) 0 0/100% 100% no-repeat;mask:var(--m) 0 0/100% 100% no-repeat;animation:voFade .6s ease-out;--sky:#b4bfc8;--f:saturate(.5) brightness(.9)}
+.wx>img{position:absolute;inset:0;width:100%;height:100%;filter:var(--f)}
+.wx-sky{position:absolute;left:0;right:0;overflow:hidden;background:var(--sky);-webkit-mask:linear-gradient(#000 62%,transparent);mask:linear-gradient(#000 62%,transparent)}
+.wx-sky i{position:absolute;inset:0 -62% 0 0;background:url(office/v2/weather/cloud.webp) 0 0/38.27% 100%;animation:wxCloud 150s linear infinite}@keyframes wxCloud{to{transform:translateX(-38.27%)}}
+.wx[data-wx=cloud]{--sky:transparent}.wx[data-wx=cloud] .wx-sky i{opacity:.85}
+.wx[data-wx=overcast] .wx-sky i{opacity:.6}.wx[data-wx=fog]{--sky:#d5dbdf;--f:saturate(.4) brightness(1.02) contrast(.8)}.wx[data-wx=fog] .wx-sky i{opacity:.35}
+.wx[data-wx=drizzle]{--sky:#aeb9c2;--f:saturate(.45) brightness(.85)}.wx[data-wx=rain]{--sky:#98a5b0;--f:saturate(.38) brightness(.74)}.wx[data-wx=heavy],.wx[data-wx=thunder]{--sky:#7f8c98;--f:saturate(.3) brightness(.62)}
+.wx:is([data-wx=drizzle],[data-wx=rain],[data-wx=heavy],[data-wx=thunder]) .wx-sky i{opacity:.5;filter:brightness(.82)}.wx:is([data-wx=heavy],[data-wx=thunder]) .wx-sky i{filter:brightness(.66)}
+.wx-haze{position:absolute;inset:0;background:linear-gradient(rgba(205,214,221,.5),rgba(205,214,221,.12) 60%)}.wx[data-wx=fog] .wx-haze{background:linear-gradient(rgba(226,231,234,.9),rgba(226,231,234,.42))}.wx[data-wx=overcast] .wx-haze{opacity:.6}
+/* 雨絲：一小塊圖案重複鋪滿，移動剛好一塊的距離，接起來看不出來 */
+.wx u{position:absolute;inset:-260px -80px 0;opacity:var(--o,.5);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='240'%3E%3Cg stroke='%23f4f9ff' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath opacity='.8' d='M22 14l-5 26M96 40l-5 28M143 92l-6 30M58 118l-5 26M118 168l-5 27M31 196l-5 24'/%3E%3Cpath opacity='.45' d='M74 8l-3 16M8 84l-3 17M128 20l-3 15M84 150l-3 16M150 214l-3 15M66 206l-3 17'/%3E%3C/g%3E%3C/svg%3E") 0 0/160px 240px;animation:wxRain .85s linear infinite}
+.wx u+u{background-size:104px 156px;opacity:calc(var(--o,.5)*.7);animation:wxRain2 .75s linear infinite}
+@keyframes wxRain{from{transform:translate(48px,0)}to{transform:translate(0,240px)}}@keyframes wxRain2{from{transform:translate(31px,0)}to{transform:translate(0,156px)}}
+.wx[data-wx=drizzle] u{--o:.46}.wx[data-wx=drizzle] u+u{display:none}.wx[data-wx=rain] u{--o:.75}.wx:is([data-wx=heavy],[data-wx=thunder]) u{--o:.9}
+.wx-still *{animation:none!important}
+/* 下雨、陰天時室內也稍微暗一點 */
+.wx-dim{position:absolute;inset:0;pointer-events:none;background:#3a4a5c;mix-blend-mode:multiply;opacity:.1}.wx-dim:is([data-wx=rain],[data-wx=drizzle]){opacity:.17}.wx-dim:is([data-wx=heavy],[data-wx=thunder]){opacity:.27}
+.vs[data-period=sunset] .wx .wx-sky{filter:sepia(.3) brightness(.84)}.vs[data-period=sunset] .wx-haze{opacity:.45}
+.vs[data-period=night] .wx .wx-sky{filter:brightness(.24) saturate(1.6)}.vs[data-period=night] .wx-haze{opacity:.1}.vs[data-period=night] .wx[data-wx=fog] .wx-haze{opacity:.24}.vs[data-period=night] .wx u{opacity:calc(var(--o,.5)*.5)}.vs[data-period=night] .wx-dim{opacity:.06}
+@media (prefers-reduced-motion:reduce){.wx,.wx *{animation:none!important}}
