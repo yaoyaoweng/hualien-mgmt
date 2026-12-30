@@ -25,8 +25,8 @@ const VO_ROOMS=[
     acts:[['每月追蹤','org','org','recruit'],['請款單','org','org','claims'],['活動企劃','org','org','events'],['活動報名與收費','event']],
     plan:[]},
   {id:'ryan',name:'業務推動榮耀室',en:'Performance & Honor',slot:'biz',accent:'#793E49',x:86.722,y:48.884,lx:77.6,ly:42,interior:'office/v2/rooms/ryan.webp',thumb:'office/v2/rooms/ryan-640.webp',
-    acts:[['三強三傑榮耀榜','biz','biz','honor'],['活動與文件','biz','biz','events'],['請款單','biz','biz','claims'],['抽獎','biz','biz','lottery']],
-    plan:['MDRT 追蹤']},
+    acts:[['三強三傑榮耀榜','biz','biz','honor'],['業績排名','biz','biz','rank',()=>voLead()],['MDRT 追蹤與榮譽','biz','biz','mdrt'],['活動與文件','biz','biz','events'],['請款單','biz','biz','claims'],['抽獎','biz','biz','lottery']],
+    plan:[]},
   {id:'alex',name:'資訊設計工作室',en:'Creative Studio',slot:'info',accent:'#344A65',x:17.943,y:57.386,lx:18,ly:49.6,interior:'office/v2/rooms/alex.webp',thumb:'office/v2/rooms/alex-640.webp',
     acts:[['FB 粉專發文','info','info','posts'],['行動投保率','info','info','mobile'],['媒體查核表','info','info','maudit'],['短影音','info','info','video']],
     plan:[]},
@@ -43,8 +43,8 @@ const VO_ROOMS=[
     acts:[['工作模式首頁','dash'],['公告','boss','boss','ann',()=>ROLE==='boss'],['活動與課程報名','event'],['行事曆','cal'],['人員名冊','roster'],['幕僚團隊','crew']],
     plan:[]},
   {id:'hall-of-fame',name:'團隊榮耀展示廊',en:'Hall of Fame',slot:null,accent:'#793E49',x:75.359,y:78.64,lx:77,ly:69.7,interior:'office/v2/rooms/hall-of-fame.webp',thumb:'office/v2/rooms/hall-of-fame-640.webp',
-    acts:[['三強三傑榮耀榜','biz','biz','honor']],
-    plan:['MDRT 榮譽','活動照片牆']},
+    acts:[['三強三傑榮耀榜','biz','biz','honor'],['MDRT 榮譽','biz','biz','mdrt']],
+    plan:['活動照片牆']},
 ];
 /* 房間的主人：幕僚房間是該幕僚，「我的辦公室」是使用者自己 */
 const voPid=r=>r.slot||(r.id==='my-office'?SELF:null);

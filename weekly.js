@@ -32,6 +32,7 @@ function wkRisks(){const t=today(),m=ym(),R=[];const add=(lv,g,text,go)=>R.push(
   if(nc.length)add('w','edu',`未來 7 天有 ${nc.length} 堂課還沒排講師（${nc.slice(0,2).map(c=>fmtD(c.date)+' '+c.topic).join('、')}）`,`go('edu')`);
   // 榮耀榜：上個月過了 10 號還沒公布
   if(+t.slice(8)>=10){const b=(S.biz.months||{})[pm];if(!b||b.st!=='已公布')add('w','biz',`${+pm.slice(5)} 月榮耀榜還沒公布`,`TAB.biz='honor';TAB.bizM='${pm}';go('biz')`)}
+  if(typeof mdRisk==='function'){const d=mdRisk();if(d)add('w','biz',`${d.L.map(r=>r.n).join('、')} 的業績已到 ${d.y} MDRT 門檻，還沒送件（${fmtD(d.due)} 截止）`,`TAB.biz='mdrt';TAB.mdT='track';TAB.mdY=${d.y};go('biz')`)}
   // 資訊：逾期未發文
   const lp=(S.info.posts||[]).filter(p=>p.date<t&&p.date>=addDays(t,-14)&&!['已發文','取消'].includes(p.status));if(lp.length)add('w','info',`${lp.length} 篇排程貼文過了日期還沒發`,`go('info')`);
   if(typeof maPending==='function')maPending().forEach(q=>add('w','info',`${maLabel(q)}社群媒體查核表等你確認`,`TAB.info='maudit';TAB.maQ='${q}';go('info')`));

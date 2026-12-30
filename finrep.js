@@ -94,7 +94,8 @@ function finFundOf(title){title=String(title||'');if(/公基金|公積金/.test(
 function finImport(){const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
   if(!window.JSZip&&typeof coLib==='function')await coLib();if(!window.JSZip){toast('載入失敗，請連上網路後再試');return}
   try{const res=await finReadXlsx(await f.arrayBuffer());finImportPreview(res)}catch(e){console.warn(e);toast('讀不到這個檔案：'+e.message)}};inp.click()}
-async function finReadXlsx(buf){const z=await JSZip.loadAsync(buf);const X=s=>new DOMParser().parseFromString(s,'application/xml');
+async function finReadXlsx(buf){return(await finSheets(buf)).map(finParseSheet).filter(Boolean)}
+async function finSheets(buf){const z=await JSZip.loadAsync(buf);const X=s=>new DOMParser().parseFromString(s,'application/xml');
   const ss=z.file('xl/sharedStrings.xml')?[...X(await z.file('xl/sharedStrings.xml').async('string')).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
   const wb=X(await z.file('xl/workbook.xml').async('string'));const rels=X(await z.file('xl/_rels/workbook.xml.rels').async('string'));
   const rmap={};[...rels.getElementsByTagName('Relationship')].forEach(r=>rmap[r.getAttribute('Id')]=r.getAttribute('Target'));
@@ -104,7 +105,7 @@ async function finReadXlsx(buf){const z=await JSZip.loadAsync(buf);const X=s=>ne
     for(const r of [...doc.getElementsByTagName('row')]){const vals={};for(const c of [...r.getElementsByTagName('c')]){const ref=c.getAttribute('r')||'';const col=ref.replace(/\d+/g,'');const t=c.getAttribute('t');const v=c.getElementsByTagName('v')[0];const is=c.getElementsByTagName('is')[0];
       let val=v?v.textContent:is?[...is.getElementsByTagName('t')].map(x=>x.textContent).join(''):null;if(t==='s'&&val!=null)val=ss[+val];else if(t!=='str'&&t!=='inlineStr'&&val!=null&&val!==''&&!isNaN(+val))val=+val;vals[col]=val}vals._r=+r.getAttribute('r')||0;rows.push(vals)}
     out.push({name:sh.getAttribute('name'),rows})}
-  return out.map(finParseSheet).filter(Boolean)}
+  return out}
 function finXDate(v){if(v==null||v==='')return'';if(typeof v==='number'){const d=new Date(Math.round((v-25569)*864e5));return`${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`}
   const m=String(v).trim().match(/^(\d{2,4})[\/.\-年](\d{1,2})[\/.\-月](\d{1,2})/);if(!m)return'';let y=+m[1];if(y<1000)y+=1911;return`${y}-${pad(+m[2])}-${pad(+m[3])}`}
 function finParseSheet(sh){let hi=-1,cols={};
