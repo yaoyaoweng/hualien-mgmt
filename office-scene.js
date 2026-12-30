@@ -111,7 +111,7 @@ const VoScene={el:null,actors:{},period:null,timer:null,sx:null,
     this.el=e},
   /* 每次 render() 後把同一個場景節點放回去，人物位置與動畫不會重來 */
   mount(){const slot=$('#voScene');if(!slot)return;if(!this.el)this.build();slot.replaceWith(this.el);this.wait();
-    this.setPeriod(VO_EXT.tod());Fest.scene(this.el);
+    this.setPeriod(VO_EXT.tod());Fest.scene(this.el);Wx.scene(this.el,this.src);
     const sc=$('.vo-scroll');if(sc){sc.scrollLeft=this.sx==null?(sc.scrollWidth-sc.clientWidth)/2:this.sx;sc.onscroll=()=>{this.sx=sc.scrollLeft}}
     Poses.loadAll().then(()=>this.syncActors());this.syncActors();
     if(!this.timer)this.timer=setInterval(()=>this.tick(),4500)},
@@ -124,7 +124,7 @@ const VoScene={el:null,actors:{},period:null,timer:null,sx:null,
       if(first||this.reduced())old.replaceWith(nu);else{nu.classList.add('vs-in');old.after(nu);nu.addEventListener('animationend',()=>{L.querySelectorAll('.vs-bg').forEach(x=>{if(x!==nu&&x.compareDocumentPosition(nu)&4)x.remove()});nu.classList.remove('vs-in')},{once:true})}
       // 時段圖載不到時，改用單一主圖加光色（幾何完全固定，光色為近似）
       if(native)delete L.dataset.period;else L.dataset.period=p;
-      this.el.querySelectorAll('.vs-occ').forEach(o=>{o.style.backgroundImage=`url(${u})`;o.classList.toggle('vs-dim',!native&&p==='night')})};
+      this.el.querySelectorAll('.vs-occ').forEach(o=>{o.style.backgroundImage=`url(${u})`;o.classList.toggle('vs-dim',!native&&p==='night')});this.src=u;Wx.scene(this.el,u)};
     im.onload=()=>apply(url,true);im.onerror=()=>{console.warn('時段圖載入失敗，改用主圖',p);apply(VO_SCENE.dir+'overview.webp',false)};im.src=url},
 
   /* ---------- 人物 ---------- */

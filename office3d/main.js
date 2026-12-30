@@ -143,7 +143,7 @@ function create(){
 
   /* ---------- 資料更新 ---------- */
   let sig='';
-  const sync=()=>{light.set(VO_EXT.tod());const g=JSON.stringify([slots.map(s=>[voWork(s),pName(s),Portraits.urls[s]]),VO_ROOMS.map(r=>[voSummary(r),voBadge(r),voTitle(r)]),today()]);if(g===sig)return;const first=!sig;sig=g;
+  const sync=()=>{light.set(VO_EXT.tod(),false,Wx.kind());const g=JSON.stringify([slots.map(s=>[voWork(s),pName(s),Portraits.urls[s]]),VO_ROOMS.map(r=>[voSummary(r),voBadge(r),voTitle(r)]),today()]);if(g===sig)return;const first=!sig;sig=g;
     for(const s of slots){const k=P[s].work=voWork(s),i=k.list[0];pl[s].style.setProperty('--c',SLOT[s].color);pl[s].style.setProperty('--k',i?COLOR[k.kind]:'transparent');pl[s].innerHTML=`${avatar(s,24)}<span><b>${esc(pName(s))}</b>${i?`<small><i style="background:${COLOR[k.kind]}"></i>${esc(voShort(s))}</small>`:''}</span>`;pl[s].title=i?i.tag+'：'+i.text:'';bubble(s);pl[s].setAttribute('aria-label',pName(s)+(i?'，'+i.tag+'：'+i.text:''))}
     for(const r of VO_ROOMS){const b=voBadge(r);rl[r.id].innerHTML=`<i style="background:${r.accent}"></i><span>${esc(r.id==='my-office'?voTitle(r):r.name)}<em>${esc(r.en)}</em></span>${b?`<span class="vo-bd">${b}</span>`:''}`}
     W.screens.forEach(draw);if(first){start();setLook((Prefs.get('_prefs')||{}).voMe||(Prefs.get(SELF)||{}).look3d)}if(focus)info(focus);for(const e of[...Object.values(pl),...Object.values(rl)])e._m='';dirty=true};
@@ -212,9 +212,9 @@ function create(){
 
   /* ---------- 每一格 ---------- */
   let slow=0,cnt=0,acc=0,eco=0;const _d=new T.Vector3();
-  const update=dt=>{clock+=dt;direct(dt);talk();if(walk)drive();cafe();slides(dt);for(const p of all){p.step(dt,all);p.pose(dt)}W.tick(clock);if(walk)zones();if(mark.material.opacity>0)mark.material.opacity=Math.max(0,mark.material.opacity-dt*(me.path?.25:1.6))};
+  const update=dt=>{clock+=dt;direct(dt);talk();if(walk)drive();cafe();slides(dt);for(const p of all){p.step(dt,all);p.pose(dt)}W.tick(clock);light.rain.tick(clock);if(walk)zones();if(mark.material.opacity>0)mark.material.opacity=Math.max(0,mark.material.opacity-dt*(me.path?.25:1.6))};
   const step=(dt,mv)=>{
-    shift(dt);    if(light.tick(dt))dirty=true;if(VO_EXT.tod()!==X.tod){X.tod=VO_EXT.tod();light.set(X.tod)}
+    shift(dt);    if(light.tick(dt))dirty=true;if(VO_EXT.tod()!==X.tod){X.tod=VO_EXT.tod();light.set(X.tod)}if(Wx.kind()!==X.wx){X.wx=Wx.kind();light.set(VO_EXT.tod(),false,X.wx);dirty=true}light.far(cam.position.distanceTo(ctl.target));
     const mx=me.x,mz=me.z;if(mv){update(dt);dirty=true}else{if(X.mv!==false)settle();clock+=dt;if(walk)drive();cafe();if(me.path||me.slide||me.sit!==me.sitT||clock<live){slides(dt);me.step(dt,all);me.pose(dt);if(walk)zones();dirty=true}}X.mv=mv;
     if(walk&&!fly&&(me.x!==mx||me.z!==mz)){_d.set(me.x-ctl.target.x,0,me.z-ctl.target.z).multiplyScalar(1-Math.exp(-6*dt));ctl.target.add(_d);cam.position.add(_d);dirty=true}
     if(trail){_d.set(trail.p.x-trail.x,0,trail.p.z-trail.z);trail.x=trail.p.x;trail.z=trail.p.z;if(_d.x||_d.z){for(const q of fly?[fly.p0,fly.p1,fly.t0,fly.t1]:[cam.position,ctl.target])q.add(_d);dirty=true}} // 點了人之後，那個人走動時鏡頭跟著走，直到使用者自己轉動畫面
@@ -230,7 +230,7 @@ function create(){
   /* 節日佈置：回到這一頁或改了設定時檢查要不要換 */
   const dress=()=>{if(deco.set(Fest.id())){for(const p of all)deco.hat(p);dirty=true}};
   return{el,P,W,cam,deco,ctl,scene,R,NAV,ROOM,SPOT,SHARED,sync,openRoom,openPerson,meGo,setWalk,SEATS,sitOn,stand,goCafe,seatAt,full,get coffee(){return coffee},get brewing(){return brewAt>0},get me(){return me},goView,home,update,get walk(){return walk},get focus(){return focus},get here(){return here},
-    resume(){size();sync();dress();this.tod=VO_EXT.tod();dirty=true;if(!alive){alive=true;last=performance.now();requestAnimationFrame(frame)}if(!this.said){this.said=1;say(LT?'單指平移、兩指縮放與旋轉，點房間或人物看詳情':'拖曳旋轉、點一下後可用滾輪縮放，點房間或人物看詳情',7000)}},
+    resume(){size();sync();dress();this.tod=VO_EXT.tod();this.wx=Wx.kind();dirty=true;if(!alive){alive=true;last=performance.now();requestAnimationFrame(frame)}if(!this.said){this.said=1;say(LT?'單指平移、兩指縮放與旋轉，點房間或人物看詳情':'拖曳旋轉、點一下後可用滾輪縮放，點房間或人物看詳情',7000)}},
     pause(){alive=false},
     /* 檢查用：不等真實時間，直接往前推 sec 秒再畫一格 */
     advance(sec){for(let t=0;t<sec;t+=1/30)step(1/30,motion());paintNow(true)}}
